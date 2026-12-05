@@ -1,0 +1,166 @@
+/* ============================================================================
+   MEGASTORE — Design Tokens
+   Palette extracted directly from brand/logo.png & brand/logo-dark.png:
+   - Cream (#F3EEE3)  | Ink (#111111 / #191919)  | Burnt Orange (#D9541E)
+   - Orange small-text accessible pair on cream: #A8401A
+   ============================================================================ */
+
+:root {
+  /* Core Brand Primitives */
+  --cream: #F3EEE3;
+  --cream-soft: #FAF7F0;
+  --cream-tint: #EAE2D3;
+  --cream-deep: #DDD3C0;
+
+  --ink: #111111;
+  --ink-surface: #191919;
+  --ink-elevated: #232220;
+  --ink-tint: #2E2C29;
+
+  --orange: #D9541E;
+  --orange-hover: #C44716;
+  --orange-text: #A8401A;
+  --orange-bright: #EE6C36;
+  --orange-soft: rgba(217, 84, 30, 0.14);
+
+  /* Semantic Brand Tokens (Light Theme Default: Cream bg + Ink text) */
+  --brand-primary: var(--ink);
+  --brand-secondary: var(--cream);
+  --brand-accent: var(--orange);
+  --brand-accent-text: var(--orange-text);
+  --accent-ink: var(--ink);
+
+  /* Surface & Text Mapping (Light Theme) */
+  --bg: var(--cream);
+  --surface: var(--cream-soft);
+  --surface-elevated: #FFFFFF;
+  --surface-alt: var(--cream-tint);
+  --text: var(--ink);
+  --muted: #575148;
+  --muted-strong: #3B3731;
+  --border: rgba(17, 17, 17, 0.14);
+  --border-strong: rgba(17, 17, 17, 0.28);
+  --shadow-sm: 0 2px 8px rgba(17, 17, 17, 0.06);
+  --shadow-md: 0 12px 32px rgba(17, 17, 17, 0.1);
+  --shadow-lg: 0 24px 56px rgba(17, 17, 17, 0.16);
+
+  /* Semantic Status Colors — Distinct from brand #D9541E orange */
+  --status-healthy: #15803D;
+  --status-healthy-bg: rgba(21, 128, 61, 0.11);
+  --status-healthy-border: rgba(21, 128, 61, 0.32);
+
+  --status-low: #8F6400;
+  --status-low-bg: rgba(190, 138, 0, 0.15);
+  --status-low-border: rgba(143, 100, 0, 0.34);
+
+  --status-critical: #B91C1C;
+  --status-critical-bg: rgba(185, 28, 28, 0.11);
+  --status-critical-border: rgba(185, 28, 28, 0.34);
+
+  --status-info: #1D4ED8;
+  --status-info-bg: rgba(29, 78, 216, 0.11);
+  --status-info-border: rgba(29, 78, 216, 0.3);
+
+  --status-neutral: #524E47;
+  --status-neutral-bg: rgba(82, 78, 71, 0.12);
+  --status-neutral-border: rgba(82, 78, 71, 0.28);
+
+  /* Typography */
+  --font-display: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --type-hero: clamp(3.5rem, 11vw, 11rem);
+  --type-section: clamp(2.5rem, 6vw, 6rem);
+  --type-h2: clamp(1.5rem, 2.2vw, 2.125rem);
+  --type-h3: clamp(1.125rem, 1.3vw, 1.375rem);
+  --type-body: clamp(1rem, 0.25vw + 0.94rem, 1.125rem);
+  --type-sm: 0.875rem;
+  --type-xs: 0.75rem;
+
+  /* 8px Spacing Grid */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --space-8: 64px;
+  --space-10: 80px;
+  --space-12: 96px;
+  --space-16: 128px;
+  --space-20: 160px;
+
+  /* Grid & Layout */
+  --gutter: clamp(16px, 4vw, 56px);
+  --container-max: 1440px;
+  --sidebar-width: 256px;
+  --sidebar-collapsed-width: 72px;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  /* Calm App Motion (150-400ms) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-base: 260ms;
+  --dur-slow: 380ms;
+
+  /* Slash Angle (matches brand logo diagonal slash) */
+  --slash-angle: -34deg;
+}
+
+/* Dark Theme: Ink background + Cream text */
+html.dark,
+[data-theme="dark"] {
+  --brand-primary: var(--cream);
+  --brand-secondary: var(--ink);
+  --brand-accent: var(--orange);
+  --brand-accent-text: var(--orange-bright);
+  --accent-ink: var(--ink);
+
+  --bg: var(--ink);
+  --surface: var(--ink-surface);
+  --surface-elevated: var(--ink-elevated);
+  --surface-alt: var(--ink-tint);
+  --text: var(--cream);
+  --muted: #B8B0A2;
+  --muted-strong: #DCD4C6;
+  --border: rgba(243, 238, 227, 0.14);
+  --border-strong: rgba(243, 238, 227, 0.28);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  --status-healthy: #4ADE80;
+  --status-healthy-bg: rgba(74, 222, 128, 0.14);
+  --status-healthy-border: rgba(74, 222, 128, 0.34);
+
+  --status-low: #FACC15;
+  --status-low-bg: rgba(250, 204, 21, 0.14);
+  --status-low-border: rgba(250, 204, 21, 0.34);
+
+  --status-critical: #F87171;
+  --status-critical-bg: rgba(248, 113, 113, 0.15);
+  --status-critical-border: rgba(248, 113, 113, 0.35);
+
+  --status-info: #60A5FA;
+  --status-info-bg: rgba(96, 165, 250, 0.14);
+  --status-info-border: rgba(96, 165, 250, 0.34);
+
+  --status-neutral: #C3BBAE;
+  --status-neutral-bg: rgba(195, 187, 174, 0.14);
+  --status-neutral-border: rgba(195, 187, 174, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+  }
+}

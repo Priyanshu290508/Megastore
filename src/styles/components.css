@@ -1,0 +1,877 @@
+/* ============================================================================
+   MEGASTORE — Shared Components: Buttons, Slash Motif, Breadcrumbs,
+   Status Pills, Cards, Tables, Modals, Drawers, Command Palette, Toasts
+   ============================================================================ */
+
+/* --------------------------------------------------------------------------
+   1. PILL BUTTON SYSTEM (Montserrat uppercase, upward fill wipe, arrow shift)
+   -------------------------------------------------------------------------- */
+.ms-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 24px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid transparent;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.8125rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1;
+  overflow: hidden;
+  isolation: isolate;
+  white-space: nowrap;
+  user-select: none;
+  transition:
+    border-color var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.ms-btn--sm {
+  min-height: 36px;
+  padding: 8px 16px;
+  font-size: 0.75rem;
+  gap: 8px;
+}
+
+.ms-btn--lg {
+  min-height: 54px;
+  padding: 14px 32px;
+  font-size: 0.875rem;
+}
+
+.ms-btn--icon {
+  min-height: 40px;
+  width: 40px;
+  padding: 0;
+}
+
+.ms-btn__fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  transform: translateY(102%);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.ms-btn__label,
+.ms-btn__arrow {
+  position: relative;
+  z-index: 1;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.ms-btn__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Variant: Solid Primary (Ink on Light / Cream on Dark; fills Orange on hover) */
+.ms-btn--solid {
+  background-color: var(--brand-primary);
+  color: var(--brand-secondary);
+  border-color: var(--brand-primary);
+}
+
+.ms-btn--solid .ms-btn__fill {
+  background-color: var(--orange);
+}
+
+.ms-btn--solid:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--orange);
+}
+
+/* Variant: Orange Primary (Uses Ink text #111111 for readability) */
+.ms-btn--orange {
+  background-color: var(--orange);
+  color: var(--accent-ink);
+  border-color: var(--orange);
+}
+
+.ms-btn--orange .ms-btn__fill {
+  background-color: var(--brand-primary);
+}
+
+.ms-btn--orange:hover:not(:disabled) {
+  color: var(--brand-secondary);
+  border-color: var(--brand-primary);
+}
+
+/* Variant: Outline */
+.ms-btn--outline {
+  background-color: transparent;
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.ms-btn--outline .ms-btn__fill {
+  background-color: var(--brand-primary);
+}
+
+.ms-btn--outline:hover:not(:disabled) {
+  color: var(--brand-secondary);
+  border-color: var(--brand-primary);
+}
+
+/* Variant: Ghost / Subtle */
+.ms-btn--ghost {
+  background-color: transparent;
+  color: var(--text);
+  border-color: transparent;
+}
+
+.ms-btn--ghost .ms-btn__fill {
+  background-color: var(--surface-alt);
+}
+
+.ms-btn--ghost:hover:not(:disabled) {
+  border-color: var(--border);
+}
+
+/* Hover Slide-Up Fill + Arrow Shift */
+@media (hover: hover) {
+  .ms-btn:hover:not(:disabled):not(.is-loading) .ms-btn__fill {
+    transform: translateY(0%);
+  }
+
+  .ms-btn:hover:not(:disabled):not(.is-loading) .ms-btn__arrow {
+    transform: translate(3px, -2px);
+  }
+}
+
+.ms-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.ms-btn:disabled,
+.ms-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Button Feedback States */
+.ms-btn.is-loading {
+  cursor: wait;
+  opacity: 0.92;
+}
+
+.ms-btn.is-success {
+  background-color: var(--status-healthy) !important;
+  border-color: var(--status-healthy) !important;
+  color: #FFFFFF !important;
+}
+
+.ms-btn.is-error {
+  background-color: var(--status-critical) !important;
+  border-color: var(--status-critical) !important;
+  color: #FFFFFF !important;
+  animation: msShake 0.36s ease;
+}
+
+.btn-spinner {
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  animation: msSpin 0.8s linear infinite;
+}
+
+.btn-spinner svg {
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes msSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes msShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* --------------------------------------------------------------------------
+   2. DIAGONAL SLASH MOTIF (Divider, Underline, Wipe Transition, Loader)
+   -------------------------------------------------------------------------- */
+.ms-slash-divider {
+  position: relative;
+  height: 24px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ms-slash-divider::before {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.ms-slash-divider::after {
+  content: '';
+  width: 28px;
+  height: 3px;
+  margin-left: 16px;
+  background: var(--orange);
+  transform: rotate(var(--slash-angle));
+  transform-origin: center;
+}
+
+.ms-slash-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  padding-bottom: 3px;
+}
+
+.ms-slash-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--orange);
+  transform: scaleX(0) skewX(var(--slash-angle));
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.ms-slash-link:hover::after,
+.ms-slash-link:focus-visible::after {
+  transform: scaleX(1) skewX(var(--slash-angle));
+}
+
+.ms-slash-wipe {
+  position: fixed;
+  inset: -10vh -15vw;
+  z-index: 9990;
+  pointer-events: none;
+  background: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateX(-120%) skewX(-12deg);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.ms-slash-wipe::after {
+  content: '';
+  width: 8px;
+  height: 140%;
+  background: var(--orange);
+  transform: rotate(16deg);
+  box-shadow: 0 0 40px rgba(217, 84, 30, 0.35);
+}
+
+.ms-slash-loader {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ms-slash-loader span {
+  display: inline-block;
+  width: 4px;
+  height: 22px;
+  background: var(--orange);
+  transform: skewX(var(--slash-angle));
+  animation: msSlashPulse 0.9s var(--ease-out) infinite;
+}
+
+.ms-slash-loader span:nth-child(2) {
+  background: var(--brand-primary);
+  animation-delay: 0.14s;
+}
+
+.ms-slash-loader span:nth-child(3) {
+  animation-delay: 0.28s;
+}
+
+@keyframes msSlashPulse {
+  0%, 100% { opacity: 0.25; transform: skewX(var(--slash-angle)) scaleY(0.75); }
+  50% { opacity: 1; transform: skewX(var(--slash-angle)) scaleY(1.1); }
+}
+
+/* --------------------------------------------------------------------------
+   3. ACCESSIBLE BREADCRUMBS (<nav aria-label="Breadcrumb">)
+   -------------------------------------------------------------------------- */
+.ms-breadcrumbs {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+.ms-breadcrumbs__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ms-breadcrumbs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.ms-breadcrumbs__link {
+  color: var(--muted);
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+
+.ms-breadcrumbs__link:hover {
+  color: var(--brand-accent-text);
+  background: var(--surface-alt);
+}
+
+.ms-breadcrumbs__current {
+  color: var(--text);
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.ms-breadcrumbs__sep {
+  color: var(--brand-accent-text);
+  font-weight: 800;
+  font-family: var(--font-display);
+  user-select: none;
+}
+
+.ms-breadcrumbs__ellipsis-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.ms-breadcrumbs__ellipsis-sep {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .ms-breadcrumbs:not(.is-expanded) .ms-breadcrumbs__item--middle {
+    display: none;
+  }
+
+  .ms-breadcrumbs.has-collapsed:not(.is-expanded) .ms-breadcrumbs__ellipsis-btn,
+  .ms-breadcrumbs.has-collapsed:not(.is-expanded) .ms-breadcrumbs__ellipsis-sep {
+    display: inline-flex;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. STATUS PILLS (Always distinct from #D9541E + always carry text label)
+   -------------------------------------------------------------------------- */
+.ms-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.ms-status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.ms-status--healthy {
+  color: var(--status-healthy);
+  background: var(--status-healthy-bg);
+  border-color: var(--status-healthy-border);
+}
+
+.ms-status--low {
+  color: var(--status-low);
+  background: var(--status-low-bg);
+  border-color: var(--status-low-border);
+}
+
+.ms-status--critical {
+  color: var(--status-critical);
+  background: var(--status-critical-bg);
+  border-color: var(--status-critical-border);
+}
+
+.ms-status--info {
+  color: var(--status-info);
+  background: var(--status-info-bg);
+  border-color: var(--status-info-border);
+}
+
+.ms-status--neutral {
+  color: var(--status-neutral);
+  background: var(--status-neutral-bg);
+  border-color: var(--status-neutral-border);
+}
+
+/* --------------------------------------------------------------------------
+   5. CARDS, TABLES, INPUTS & STATES
+   -------------------------------------------------------------------------- */
+.ms-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+
+.ms-card--interactive:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.ms-input,
+.ms-select,
+.ms-textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text);
+  font-size: 0.9375rem;
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+.ms-input:focus,
+.ms-select:focus,
+.ms-textarea:focus {
+  outline: none;
+  border-color: var(--brand-accent);
+  box-shadow: 0 0 0 3px var(--orange-soft);
+}
+
+.ms-input::placeholder {
+  color: var(--muted);
+}
+
+.ms-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.ms-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.ms-table th {
+  padding: 13px 16px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted-strong);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.ms-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.ms-table tbody tr {
+  transition: background-color var(--dur-fast) ease;
+}
+
+.ms-table tbody tr:hover {
+  background: var(--surface-alt);
+}
+
+.ms-table tbody tr.is-updated {
+  animation: msRowFlash 1.4s var(--ease-out);
+}
+
+@keyframes msRowFlash {
+  0% { background: rgba(217, 84, 30, 0.22); }
+  100% { background: transparent; }
+}
+
+/* Loading, Empty & Error States */
+.ms-state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: var(--space-6) var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.ms-state-box--error {
+  border-style: solid;
+  border-color: var(--status-critical-border);
+  background: var(--status-critical-bg);
+}
+
+.ms-skeleton {
+  height: 18px;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(
+    90deg,
+    var(--surface-alt) 25%,
+    var(--border) 50%,
+    var(--surface-alt) 75%
+  );
+  background-size: 200% 100%;
+  animation: msShimmer 1.4s infinite linear;
+}
+
+@keyframes msShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.ms-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 18px;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--status-critical-border);
+  background: var(--status-critical-bg);
+  color: var(--status-critical);
+}
+
+/* --------------------------------------------------------------------------
+   6. MODAL & SLIDE-OVER DRAWER
+   -------------------------------------------------------------------------- */
+.ms-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(17, 17, 17, 0.56);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.ms-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ms-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 920;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -46%) scale(0.97);
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
+}
+
+.ms-modal.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.ms-modal__header,
+.ms-drawer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ms-modal__body,
+.ms-drawer__body {
+  padding: 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.ms-modal__footer,
+.ms-drawer__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+}
+
+.ms-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 920;
+  width: min(520px, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--text);
+  border-left: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  transform: translateX(102%);
+  pointer-events: none;
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+.ms-drawer.is-open {
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+/* --------------------------------------------------------------------------
+   7. COMMAND PALETTE (Ctrl+K)
+   -------------------------------------------------------------------------- */
+.ms-cmdk {
+  position: fixed;
+  top: 14vh;
+  left: 50%;
+  z-index: 940;
+  width: min(640px, calc(100vw - 24px));
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -12px) scale(0.98);
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.ms-cmdk.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.ms-cmdk__search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ms-cmdk__input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.ms-cmdk__input:focus {
+  outline: none;
+}
+
+.ms-cmdk__list {
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.ms-cmdk__item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  transition: background-color var(--dur-fast) ease;
+}
+
+.ms-cmdk__item:hover,
+.ms-cmdk__item.is-active {
+  background: var(--surface-alt);
+}
+
+.ms-cmdk__meta {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.ms-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted-strong);
+}
+
+/* --------------------------------------------------------------------------
+   8. TOAST STACK (Top-Right, role="status")
+   -------------------------------------------------------------------------- */
+.toast-container {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 980;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toast {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(18px);
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+
+.toast.toast-visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.toast.toast-leaving {
+  opacity: 0;
+  transform: translateX(22px);
+}
+
+.toast-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.toast-icon-success { color: var(--status-healthy); background: var(--status-healthy-bg); }
+.toast-icon-error { color: var(--status-critical); background: var(--status-critical-bg); }
+.toast-icon-warning { color: var(--status-low); background: var(--status-low-bg); }
+.toast-icon-info { color: var(--status-info); background: var(--status-info-bg); }
+
+.toast-body {
+  flex: 1;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  padding-top: 3px;
+}
+
+.toast-close-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+.toast-progress-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--orange);
+  transform-origin: left center;
+  animation: msToastProgress linear forwards;
+}
+
+@keyframes msToastProgress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
