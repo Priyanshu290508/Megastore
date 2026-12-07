@@ -9,6 +9,7 @@ import { MALL_OPTIONS, MallState, updateState } from '../core/state.js';
 import { ROUTES, navigate } from '../core/router.js';
 import { renderBreadcrumbs } from '../core/breadcrumbs.js';
 import { toggleTheme } from '../core/theme.js';
+import { can } from '../core/permissions.js';
 import { escapeHTML, formatShortDate } from '../utils/formatters.js';
 import { ToastProvider } from '../utils/toast.js';
 import { openCommandPalette } from './commandPalette.js';
@@ -42,6 +43,12 @@ export function renderHeader(containerEl, {
   const routeDef = ROUTES[view] || ROUTES.dashboard;
   const primaryCta = VIEW_PRIMARY_CTA[view];
   const isDark = MallState.theme === 'dark';
+  const canUpload = can(MallState.role, 'dataset.upload');
+
+  const critAlerts = (MallState.products || []).filter((p) => Number(p.stock) < Number(p.minBuffer || 10) * 0.5).length;
+  const overdueTenants = (MallState.tenants || []).filter((t) => String(t.rentStatus || '').toLowerCase() === 'overdue').length;
+  const pendingPos = (MallState.purchaseOrders || []).filter((po) => po.status === 'Pending').length;
+  const activeAlertCount = critAlerts + overdueTenants + pendingPos;
 
   containerEl.innerHTML = `
     <div class="ms-header__utility">
@@ -89,10 +96,16 @@ export function renderHeader(containerEl, {
           <div id="notificationDropdown" class="ms-dropdown" style="min-width:290px;" role="menu">
             <div style="padding:8px 10px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
               <strong style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;">Live Alerts</strong>
-              <span class="ms-status ms-status--neutral">0 Active</span>
+              <span class="ms-status ${activeAlertCount > 0 ? 'ms-status--low' : 'ms-status--neutral'}">${activeAlertCount} Active</span>
             </div>
-            <div style="padding:16px 10px;font-size:0.8125rem;color:var(--muted);">
-              Real-time low-stock, overdue rent &amp; PO alerts appear here once connected to Supabase in Phase 3.
+            <div style="padding:12px 10px;font-size:0.8125rem;color:var(--muted);display:flex;flex-direction:column;gap:6px;">
+              ${activeAlertCount > 0
+                ? `
+                  <span>&bull; Critical low-stock SKUs: <strong>${critAlerts}</strong></span>
+                  <span>&bull; Overdue tenant rents: <strong>${overdueTenants}</strong></span>
+                  <span>&bull; Pending PO approvals: <strong>${pendingPos}</strong></span>
+                `
+                : '<span>No critical stock, overdue rent, or pending PO alerts.</span>'}
             </div>
           </div>
         </div>
@@ -126,7 +139,7 @@ export function renderHeader(containerEl, {
       </div>
 
       <div class="ms-header__actions">
-        ${renderButton({ id: 'headerUploadCsvBtn', label: 'Upload CSV', variant: 'outline', size: 'sm', arrow: false })}
+        ${canUpload ? renderButton({ id: 'headerUploadCsvBtn', label: 'Upload CSV', variant: 'outline', size: 'sm', arrow: false }) : ''}
 
         <div class="ms-dropdown-wrap">
           ${renderButton({ id: 'headerExportBtn', label: 'Export', variant: 'outline', size: 'sm' })}
@@ -157,7 +170,7 @@ export function renderHeader(containerEl, {
 
   containerEl.querySelector('#headerRefreshDataBtn')?.addEventListener('click', () => {
     if (typeof onRefresh === 'function') onRefresh();
-    else ToastProvider.info('Live Supabase sync connects in Phase 3–4');
+    else ToastProvider.info('Syncing Supabase workspace...');
   });
 
   containerEl.querySelector('#headerThemeToggleBtn')?.addEventListener('click', () => {

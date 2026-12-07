@@ -59,10 +59,11 @@ export const MallState = {
   activeDrawer: null, // { id, title, parentView }
   activeProfileTab: 'personal',
 
-  // Auth & RBAC (populated by Supabase Auth in Phase 3)
+  // Auth & RBAC (populated strictly by Supabase Auth & profiles.role)
   user: null,
   profile: null,
-  role: 'Admin', // Phase 1 shell preview default; Phase 3 binds strictly to profiles.role
+  profileError: null,
+  role: 'Staff',
   authReady: false,
 
   // Real Supabase Domain Collections (populated in Phases 4-5)

@@ -191,13 +191,18 @@ export function parseLocation(rawUrl = window.location.pathname + window.locatio
 export async function navigate(target, { replace = false, wipe = false, clickOrigin = null } = {}) {
   const parsed = parseLocation(target);
   let nextView = parsed.view;
-  const nextQuery = parsed.query;
+  let nextQuery = { ...parsed.query };
   const nextParams = parsed.params;
+  let shouldReplace = replace;
 
   if (typeof authGuardHook === 'function') {
     const guarded = authGuardHook(nextView, parsed);
-    if (guarded && guarded !== nextView) {
+    if (typeof guarded === 'string' && guarded !== nextView) {
       nextView = guarded;
+    } else if (guarded && typeof guarded === 'object') {
+      if (guarded.view) nextView = guarded.view;
+      if (guarded.query) nextQuery = guarded.query;
+      if (typeof guarded.replace === 'boolean') shouldReplace = guarded.replace;
     }
   }
 
@@ -216,7 +221,7 @@ export async function navigate(target, { replace = false, wipe = false, clickOri
     hideViewCursor();
     runRouteCleanups();
 
-    if (replace) {
+    if (shouldReplace) {
       window.history.replaceState({ view: nextView, params: nextParams }, '', fullUrl);
     } else if (window.location.pathname + window.location.search + window.location.hash !== fullUrl) {
       window.history.pushState({ view: nextView, params: nextParams }, '', fullUrl);

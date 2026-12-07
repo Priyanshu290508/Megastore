@@ -136,9 +136,9 @@ export function openSettingsModal() {
             <strong style="display:block;font-size:0.875rem;">Include Summary Totals in Exports</strong>
             <span style="font-size:0.8rem;color:var(--muted);">Appends totals row in CSV, Excel and PDF exports.</span>
           </span>
-          <input type="checkbox" id="settingsExportTotals" ${MallState.exportIncludeTotals ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--orange);">
+          <input type="checkbox" id="settingsExportTotals" ${MallState.exportIncludeTotals ? 'checked' : ''} ${!isAdmin ? 'disabled' : ''} style="width:20px;height:20px;accent-color:var(--orange);">
         </label>
-        ${!isAdmin ? `<p style="font-size:0.8rem;color:var(--muted);">Note: Global currency configuration is restricted to Admin role (${escapeHTML(MallState.role)} active).</p>` : ''}
+        ${!isAdmin ? `<p style="font-size:0.8rem;color:var(--muted);">Note: Global currency and export defaults are restricted to Admin (${escapeHTML(MallState.role)} active).</p>` : ''}
       </div>
     `,
     footerHtml: `
@@ -155,7 +155,7 @@ export function openSettingsModal() {
         applyTheme(nextTheme, true);
         updateState({
           currency: isAdmin ? nextCurrency : MallState.currency,
-          exportIncludeTotals: nextTotals,
+          exportIncludeTotals: isAdmin ? nextTotals : MallState.exportIncludeTotals,
         });
         ToastProvider.success('Megastore preferences saved');
         closeModal();
