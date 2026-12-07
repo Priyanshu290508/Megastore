@@ -191,6 +191,7 @@ html.dark .ms-nav-item.is-active {
 /* Main Content Area */
 .ms-main {
   min-width: 0;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
 }
@@ -202,43 +203,60 @@ html.dark .ms-nav-item.is-active {
   z-index: 30;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
+  min-width: 0;
 }
 
 .ms-header__utility {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px var(--space-3);
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 10px var(--space-3);
   border-bottom: 1px solid var(--border);
-  flex-wrap: wrap;
-}
-
-.ms-header__utility-left,
-.ms-header__utility-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  min-width: 0;
+  overflow: visible;
 }
 
 .ms-mobile-menu-btn {
   display: none;
+  flex: none;
+  height: 40px;
+  min-height: 40px;
+  width: 40px;
 }
 
 .ms-search-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 38px;
-  padding: 6px 12px;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 180px;
+  max-width: 320px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--muted);
   font-size: 0.8125rem;
-  min-width: 210px;
-  justify-content: space-between;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ms-search-trigger__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ms-search-trigger__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ms-search-trigger:hover {
@@ -247,24 +265,111 @@ html.dark .ms-nav-item.is-active {
 }
 
 .ms-mall-select {
-  width: auto;
-  min-height: 38px;
-  padding: 6px 12px;
+  flex: none;
+  width: 220px;
+  max-width: 220px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 28px 0 12px;
   font-size: 0.8125rem;
   font-weight: 600;
   border-radius: var(--radius-pill);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ms-date-chip {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
   border-radius: var(--radius-pill);
   background: var(--surface-alt);
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--muted-strong);
+  white-space: nowrap;
+}
+
+.ms-sync-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 6px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ms-sync-status__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+
+.ms-sync-status.is-live .ms-sync-status__dot {
+  background: var(--status-healthy);
+}
+
+.ms-sync-status__text {
+  white-space: nowrap;
+}
+
+.ms-header-refresh-btn {
+  margin-left: auto;
+  flex: none;
+  height: 40px;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.ms-refresh-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ms-header-util-item {
+  flex: none;
+}
+
+.ms-header-util-item > .ms-btn {
+  height: 40px;
+  min-height: 40px;
+}
+
+#headerThemeToggleBtn {
+  height: 40px;
+  min-height: 40px;
+  width: 40px;
+  flex: none;
+}
+
+.ms-header-profile-btn {
+  height: 40px;
+  min-height: 40px;
+  max-width: 150px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+
+.ms-profile-btn__label {
+  display: block;
+  max-width: 126px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ms-header__page {
@@ -462,7 +567,48 @@ html.dark .ms-nav-item.is-active {
   }
 }
 
-/* Responsive Breakpoints (1024px, 768px, 360px) */
+/* Responsive Header Utility Row & Shell Breakpoints (1280px, 1024px, 768px, 360px) */
+@media (max-width: 1360px) {
+  .ms-header__utility {
+    padding-inline: var(--space-2);
+    gap: 8px;
+  }
+
+  .ms-mall-select {
+    width: 205px;
+    max-width: 205px;
+  }
+
+  .ms-header-profile-btn {
+    max-width: 132px;
+  }
+
+  .ms-profile-btn__label {
+    max-width: 108px;
+  }
+}
+
+@media (max-width: 1279px) {
+  .ms-sync-status {
+    padding: 0 4px;
+  }
+
+  .ms-sync-status__text {
+    display: none;
+  }
+}
+
+@media (min-width: 1025px) and (max-width: 1180px) {
+  .ms-search-trigger {
+    min-width: 140px;
+  }
+
+  .ms-mall-select {
+    width: 175px;
+    max-width: 175px;
+  }
+}
+
 @media (max-width: 1024px) {
   .app-layout,
   body.sidebar-is-collapsed .app-layout {
@@ -500,17 +646,102 @@ html.dark .ms-nav-item.is-active {
   }
 }
 
-@media (max-width: 640px) {
-  .ms-search-trigger {
-    min-width: 0;
-    flex: 1;
+@media (max-width: 1023px) {
+  .ms-header__utility {
+    padding: 10px var(--space-2);
+    gap: 8px;
   }
 
+  .ms-date-chip {
+    display: none;
+  }
+
+  .ms-header-refresh-btn {
+    width: 40px;
+    padding: 0;
+  }
+
+  .ms-refresh-label {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .ms-search-trigger {
+    min-width: 135px;
+  }
+
+  .ms-mall-select {
+    width: 175px;
+    max-width: 175px;
+  }
+
+  .ms-header-profile-btn {
+    max-width: 120px;
+  }
+
+  .ms-profile-btn__label {
+    max-width: 96px;
+  }
+}
+
+@media (max-width: 767px) {
+  .ms-header__utility {
+    padding: 8px 10px;
+    gap: 4px;
+  }
+
+  .ms-mobile-menu-btn,
+  #headerNotificationBtn,
+  #headerThemeToggleBtn,
+  .ms-header-refresh-btn {
+    width: 34px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+
+  .ms-search-trigger {
+    flex: none;
+    width: 34px;
+    min-width: 34px;
+    max-width: 34px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .ms-search-trigger__text,
+  .ms-search-trigger__kbd,
+  .ms-sync-status {
+    display: none;
+  }
+
+  .ms-mall-select {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 56px;
+    max-width: 220px;
+    padding: 0 22px 0 8px;
+    font-size: 0.75rem;
+  }
+
+  .ms-header-profile-btn {
+    max-width: 74px;
+    padding-inline: 8px;
+  }
+
+  .ms-profile-btn__label {
+    max-width: 56px;
+    font-size: 0.7rem;
+  }
+}
+
+@media (max-width: 640px) {
   .ms-workspace {
     padding: var(--space-2);
   }
 
-  .ms-header__utility,
   .ms-header__page {
     padding-inline: var(--space-2);
   }

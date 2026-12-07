@@ -33,6 +33,14 @@ export const ROUTES = {
     isPublic: true,
     showBreadcrumbs: false,
   },
+  signup: {
+    path: '/signup',
+    title: 'Create Account — Megastore',
+    pageTitle: 'Create Account',
+    subtitle: 'Register a new Megastore workspace account (starts as Staff)',
+    isPublic: true,
+    showBreadcrumbs: true,
+  },
   dashboard: {
     path: '/dashboard',
     title: 'Executive Dashboard — Megastore',
@@ -97,6 +105,14 @@ export const ROUTES = {
     isPublic: false,
     showBreadcrumbs: true,
   },
+  users: {
+    path: '/users',
+    title: 'User Management — Megastore',
+    pageTitle: 'User Management',
+    subtitle: 'Admin-only user roles, mall access control & email invitations',
+    isPublic: false,
+    showBreadcrumbs: true,
+  },
   'not-found': {
     path: '/404',
     title: 'Page Not Found — Megastore',
@@ -116,6 +132,8 @@ const ALIAS_TO_VIEW = {
   '/home.html': 'landing',
   '/login': 'login',
   '/signin': 'login',
+  '/signup': 'signup',
+  '/register': 'signup',
   '/dashboard': 'dashboard',
   '/index': 'dashboard',
   '/index.html': 'dashboard',
@@ -127,6 +145,8 @@ const ALIAS_TO_VIEW = {
   '/staff': 'staff',
   '/export': 'export',
   '/profile': 'profile',
+  '/users': 'users',
+  '/user-management': 'users',
 };
 
 const MODULE_SLUGS = new Set([

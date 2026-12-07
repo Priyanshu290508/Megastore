@@ -4,6 +4,7 @@
  */
 
 import { MallState, updateState } from '../core/state.js';
+import { can } from '../core/permissions.js';
 import { navigate } from '../core/router.js';
 import { escapeHTML } from '../utils/formatters.js';
 import { ToastProvider } from '../utils/toast.js';
@@ -72,6 +73,7 @@ export function renderSidebar(containerEl, { onCreateOrder, onLogout } = {}) {
   document.body.classList.toggle('sidebar-is-collapsed', Boolean(MallState.sidebarCollapsed));
 
   const currentView = MallState.route?.view;
+  const isAdmin = can(MallState.role, 'settings.global');
   const userName = MallState.profile?.display_name || MallState.user?.email || 'Operations User';
   const userRole = MallState.role || 'Staff';
   const initials = String(userName)
@@ -120,6 +122,22 @@ export function renderSidebar(containerEl, { onCreateOrder, onLogout } = {}) {
           <span class="ms-nav-item__label">${escapeHTML(item.label)}</span>
         </button>
       `).join('')}
+
+      ${isAdmin ? `
+        <button
+          type="button"
+          id="nav-users"
+          class="ms-nav-item ${currentView === 'users' ? 'is-active' : ''}"
+          data-nav-path="/users"
+          aria-current="${currentView === 'users' ? 'page' : 'false'}"
+          title="User Management"
+        >
+          <span class="ms-nav-item__icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg>
+          </span>
+          <span class="ms-nav-item__label">User Management</span>
+        </button>
+      ` : ''}
 
       <button type="button" id="nav-settings" class="ms-nav-item" title="Inventory Settings">
         <span class="ms-nav-item__icon" aria-hidden="true">

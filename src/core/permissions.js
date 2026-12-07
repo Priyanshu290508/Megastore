@@ -17,6 +17,7 @@ const PERMISSION_MATRIX = {
   'inventory.delete': [ROLES.ADMIN, ROLES.MALL_MANAGER],
   'inventory.restock_request': [ROLES.ADMIN, ROLES.MALL_MANAGER, ROLES.STAFF],
   'inventory.bulk_restock': [ROLES.ADMIN, ROLES.MALL_MANAGER],
+  'sales.record': [ROLES.ADMIN, ROLES.MALL_MANAGER, ROLES.STAFF],
   'po.create': [ROLES.ADMIN, ROLES.MALL_MANAGER, ROLES.STAFF],
   'po.approve_reject': [ROLES.ADMIN, ROLES.MALL_MANAGER],
   'po.ship_deliver': [ROLES.ADMIN, ROLES.MALL_MANAGER],

@@ -123,6 +123,25 @@ export function requireSupabase() {
 }
 
 /**
+ * Ephemeral non-persisting client used strictly when an Admin triggers an invitation
+ * email so the active Admin session in localStorage is never overwritten.
+ */
+export function createEphemeralAuthClient() {
+  if (CONFIG_ERROR || !SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: 'megastore-ephemeral-invite',
+    },
+    global: {
+      fetch: createTimedFetch(SUPABASE_TIMEOUT_MS),
+    },
+  });
+}
+
+/**
  * Races any promise against a hard timeout, always clearing the timer in finally.
  */
 export async function withTimeout(promise, timeoutMs = SUPABASE_TIMEOUT_MS, label = 'Supabase request') {
@@ -154,11 +173,26 @@ export function formatSupabaseError(error, context = 'Supabase request') {
   if (CONFIG_ERROR && error.code === 'CONFIG_MISSING') return CONFIG_ERROR;
 
   const raw = String(error.message || error.error_description || error.details || error || '').trim();
-  const code = String(error.code || '').toUpperCase();
+  const code = String(error.code || error.error_code || '').toUpperCase();
+  const status = Number(error.status || 0);
   const lower = raw.toLowerCase();
 
   if (error.isTimeout || error.name === 'TimeoutError' || lower.includes('timed out')) {
     return `${context} timed out. Check your internet connection or verify that your Supabase project is running.`;
+  }
+
+  if (
+    status === 429 ||
+    code.includes('RATE_LIMIT') ||
+    lower.includes('rate limit') ||
+    lower.includes('too many requests') ||
+    lower.includes('only request this after')
+  ) {
+    return 'Too many requests sent recently. Please wait a minute before trying again.';
+  }
+
+  if (lower.includes('signups not allowed') || lower.includes('signup is disabled') || code === 'SIGNUP_DISABLED') {
+    return 'Self-service signups are currently disabled by your administrator. Ask an Admin to invite you.';
   }
 
   if (
@@ -174,13 +208,13 @@ export function formatSupabaseError(error, context = 'Supabase request') {
     return 'Incorrect email or password. Please check your credentials and try again.';
   }
   if (lower.includes('email not confirmed')) {
-    return 'Please confirm your email address before signing in.';
+    return 'Please confirm your email address using the link sent to your inbox before signing in.';
   }
   if (lower.includes('user already registered')) {
-    return 'An account with this email address already exists.';
+    return 'Check your email to confirm your account.';
   }
   if (lower.includes('password should be at least')) {
-    return 'Password must be at least 6 characters long (8+ recommended).';
+    return 'Password must be at least 8 characters long and include both a letter and a number.';
   }
   if (lower.includes('auth session missing') || lower.includes('refresh token not found')) {
     return 'Your session has expired. Please sign in again.';

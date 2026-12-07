@@ -34,6 +34,26 @@ export function buildBreadcrumbTrail(state = MallState) {
     return [];
   }
 
+  if (view === 'signup') {
+    return [
+      {
+        label: 'Home',
+        href: '/',
+        onClick: () => navigate('/'),
+      },
+      {
+        label: 'Sign In',
+        href: '/login',
+        onClick: () => navigate('/login'),
+      },
+      {
+        label: 'Create Account',
+        href: null,
+        isCurrent: true,
+      },
+    ];
+  }
+
   if (view === 'module-detail') {
     const slug = state.route?.params?.slug || 'inventory';
     const label = MODULE_LABELS[slug] || slug;
@@ -64,7 +84,7 @@ export function buildBreadcrumbTrail(state = MallState) {
     },
   ];
 
-  if (state.selectedMall && state.selectedMall !== 'ALL' && view !== 'profile') {
+  if (state.selectedMall && state.selectedMall !== 'ALL' && view !== 'profile' && view !== 'users') {
     trail.push({
       label: state.selectedMall,
       href: '/dashboard',

@@ -3,7 +3,8 @@
  * Uploads directly to Supabase tables in 250-row upsert batches.
  */
 
-import { MALL_OPTIONS, MallState } from '../core/state.js';
+import { MallState, getAccessibleMallOptions, getDefaultWritableMall } from '../core/state.js';
+import { navigate } from '../core/router.js';
 import { can } from '../core/permissions.js';
 import { escapeHTML } from '../utils/formatters.js';
 import { ToastProvider } from '../utils/toast.js';
@@ -20,13 +21,18 @@ const DATASET_CHOICES = [
   { key: 'kpis', label: '5. KPI Snapshots (dashboard_kpis_v2)', hint: 'Required keys: snapshot_date, mall_id, store_id, mtd_net_sales_inr' },
 ];
 
-export function openCsvImporterModal(defaultDataset = 'tenants') {
+export function openCsvImporterModal(defaultDataset = 'tenants', onSuccess = null) {
   if (!can(MallState.role, 'dataset.upload')) {
     ToastProvider.warning('Permission denied: only Admin or Mall Manager can upload datasets.');
     return;
   }
 
-  const defaultMall = MallState.selectedMall === 'ALL' ? 'MALL-001' : MallState.selectedMall;
+  const accessibleMalls = getAccessibleMallOptions(false);
+  if (!accessibleMalls.length) {
+    ToastProvider.warning('Your account has no assigned mall yet. Ask an Admin to grant mall access.');
+    return;
+  }
+  const defaultMall = getDefaultWritableMall(MallState.selectedMall);
 
   openModal({
     title: 'Import CSV / Excel Dataset',
@@ -52,7 +58,7 @@ export function openCsvImporterModal(defaultDataset = 'tenants') {
         <div>
           <label for="importerMallSelect" style="display:block;font-size:0.8rem;font-weight:700;margin-bottom:6px;">Fallback Mall ID (when missing in CSV rows)</label>
           <select id="importerMallSelect" class="ms-select">
-            ${MALL_OPTIONS.filter((m) => m.id !== 'ALL').map((m) => `
+            ${accessibleMalls.map((m) => `
               <option value="${escapeHTML(m.id)}" ${m.id === defaultMall ? 'selected' : ''}>${escapeHTML(m.label)}</option>
             `).join('')}
           </select>
@@ -76,10 +82,12 @@ export function openCsvImporterModal(defaultDataset = 'tenants') {
         <div id="importerErrorBox" class="ms-error-banner" role="alert" style="display:none;">
           <span id="importerErrorText" style="font-size:0.84rem;font-weight:600;"></span>
         </div>
+
+        <div id="importerUnmatchedBox" class="ms-card p1-stack" style="display:none;padding:12px;border-left:4px solid var(--orange);"></div>
       </form>
     `,
     footerHtml: `
-      ${renderButton({ id: 'importerCancelBtn', label: 'Cancel', variant: 'outline', size: 'sm', arrow: false })}
+      ${renderButton({ id: 'importerCancelBtn', label: 'Close', variant: 'outline', size: 'sm', arrow: false })}
       ${renderButton({ id: 'importerUploadBtn', label: 'Import to Supabase', variant: 'orange', size: 'sm' })}
     `,
     onMount: (root) => {
@@ -87,6 +95,7 @@ export function openCsvImporterModal(defaultDataset = 'tenants') {
       const hintEl = root.querySelector('#importerDatasetHint');
       const errBox = root.querySelector('#importerErrorBox');
       const errText = root.querySelector('#importerErrorText');
+      const unmatchedBox = root.querySelector('#importerUnmatchedBox');
       const progBox = root.querySelector('#importerProgressBox');
       const progLabel = root.querySelector('#importerProgressLabel');
       const progPct = root.querySelector('#importerProgressPct');
@@ -106,6 +115,7 @@ export function openCsvImporterModal(defaultDataset = 'tenants') {
         const uploadBtn = root.querySelector('#importerUploadBtn');
 
         if (errBox) errBox.style.display = 'none';
+        if (unmatchedBox) unmatchedBox.style.display = 'none';
 
         withButtonFeedback(uploadBtn, async () => {
           try {
@@ -115,10 +125,35 @@ export function openCsvImporterModal(defaultDataset = 'tenants') {
               if (progBar) progBar.style.width = `${pct}%`;
               if (progLabel) progLabel.textContent = `Upserted ${done} of ${total} rows...`;
             });
+            if (res.unmatchedGroups?.length) {
+              ToastProvider.warning(
+                `Imported ${res.upsertedCount} matched row(s); ${res.unmatchedGroups.length} unknown store_id(s) need tenant creation.`
+              );
+              if (unmatchedBox) {
+                unmatchedBox.style.display = 'flex';
+                unmatchedBox.innerHTML = `
+                  <strong style="font-size:0.84rem;text-transform:uppercase;">Unmatched Stores Held Safely (${res.unmatchedGroups.length})</strong>
+                  <p class="ms-dt__subline">These store_ids do not exist in <code>tenants_v2</code> yet. Open Tenant Stores to onboard them and replay their rows.</p>
+                  <ul style="margin:0;padding-left:18px;font-size:0.8rem;">
+                    ${res.unmatchedGroups.map((g) => `<li><code>${escapeHTML(g.store_id)}</code> (${escapeHTML(g.mall_id)}) &mdash; ${g.rows.length} row(s)</li>`).join('')}
+                  </ul>
+                  <div>
+                    <button type="button" id="importerGoTenantsBtn" class="ms-dt__action-btn ms-dt__action-btn--accent">Open Tenants &amp; Resolve Unmatched</button>
+                  </div>
+                `;
+                unmatchedBox.querySelector('#importerGoTenantsBtn')?.addEventListener('click', () => {
+                  closeModal();
+                  navigate('/tenants');
+                });
+              }
+              if (typeof onSuccess === 'function') onSuccess(res);
+              return;
+            }
             ToastProvider.success(
               `Imported ${res.upsertedCount} row(s) into ${res.table}${res.skippedCount ? ` (${res.skippedCount} skipped)` : ''}`
             );
             closeModal();
+            if (typeof onSuccess === 'function') onSuccess(res);
           } catch (err) {
             if (errText) errText.textContent = err?.message || 'Import failed.';
             if (errBox) errBox.style.display = 'flex';

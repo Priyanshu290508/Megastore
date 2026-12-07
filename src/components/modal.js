@@ -5,7 +5,9 @@
 import { MallState, updateState } from '../core/state.js';
 import { applyTheme } from '../core/theme.js';
 import { can } from '../core/permissions.js';
-import { escapeHTML } from '../utils/formatters.js';
+import { navigate } from '../core/router.js';
+import { adminChangeUserRole, listAllProfiles } from '../services/profile.js';
+import { displayText, escapeHTML } from '../utils/formatters.js';
 import { ToastProvider } from '../utils/toast.js';
 import { renderButton } from './button.js';
 
@@ -115,6 +117,7 @@ export function openSettingsModal() {
 
   openModal({
     title: 'Inventory & System Settings',
+    width: isAdmin ? '680px' : '560px',
     bodyHtml: `
       <div class="p1-stack">
         <div class="ms-card" style="padding:16px;">
@@ -138,7 +141,20 @@ export function openSettingsModal() {
           </span>
           <input type="checkbox" id="settingsExportTotals" ${MallState.exportIncludeTotals ? 'checked' : ''} ${!isAdmin ? 'disabled' : ''} style="width:20px;height:20px;accent-color:var(--orange);">
         </label>
-        ${!isAdmin ? `<p style="font-size:0.8rem;color:var(--muted);">Note: Global currency and export defaults are restricted to Admin (${escapeHTML(MallState.role)} active).</p>` : ''}
+        ${isAdmin ? `
+          <div class="ms-card p1-stack" style="padding:16px;gap:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div>
+                <span class="type-kicker">Admin Governance</span>
+                <strong style="display:block;font-size:0.9rem;margin-top:2px;">User Management &amp; Roles</strong>
+              </div>
+              ${renderButton({ id: 'settingsOpenProfileUsersBtn', label: 'Full Page (/users)', variant: 'outline', size: 'sm', arrow: false })}
+            </div>
+            <div id="settingsUserMgmtMount" style="max-height:220px;overflow:auto;border-top:1px solid var(--border);padding-top:10px;">
+              <span style="font-size:0.8rem;color:var(--muted);">Loading registered workspace users...</span>
+            </div>
+          </div>
+        ` : `<p style="font-size:0.8rem;color:var(--muted);">Note: Global currency, export defaults, and User Management are restricted to Admin (${escapeHTML(MallState.role)} active).</p>`}
       </div>
     `,
     footerHtml: `
@@ -160,6 +176,78 @@ export function openSettingsModal() {
         ToastProvider.success('Megastore preferences saved');
         closeModal();
       });
+
+      if (isAdmin) {
+        root.querySelector('#settingsOpenProfileUsersBtn')?.addEventListener('click', () => {
+          closeModal();
+          navigate('/users');
+        });
+
+        const mount = root.querySelector('#settingsUserMgmtMount');
+        const loadSettingsUsers = async () => {
+          if (!mount) return;
+          try {
+            const users = await listAllProfiles();
+            if (!mount.isConnected) return;
+            if (!users.length) {
+              mount.innerHTML = `<span style="font-size:0.8rem;color:var(--muted);">No registered user profiles found.</span>`;
+              return;
+            }
+            mount.innerHTML = `
+              <table class="ms-dt__table" style="font-size:0.8rem;">
+                <thead>
+                  <tr>
+                    <th scope="col">User</th>
+                    <th scope="col">Role</th>
+                    <th scope="col" class="ms-dt__actions-cell">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${users.map((u) => `
+                    <tr>
+                      <td>
+                        <strong>${escapeHTML(displayText(u.full_name || u.display_name))}</strong>
+                        <div class="ms-dt__subline">${escapeHTML(displayText(u.email))}</div>
+                      </td>
+                      <td>
+                        <select class="ms-dt__select" style="min-width:120px;min-height:28px;padding:3px 6px;font-size:0.75rem;" data-settings-role="${escapeHTML(u.id)}">
+                          ${['Staff', 'Mall Manager', 'Admin'].map((r) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+                        </select>
+                      </td>
+                      <td class="ms-dt__actions-cell">
+                        <button type="button" class="ms-dt__action-btn ms-dt__action-btn--accent" data-settings-save-role="${escapeHTML(u.id)}">Save</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            `;
+
+            mount.querySelectorAll('[data-settings-save-role]').forEach((btn) => {
+              btn.addEventListener('click', async () => {
+                const uid = btn.getAttribute('data-settings-save-role');
+                const sel = mount.querySelector(`[data-settings-role="${CSS.escape(uid)}"]`);
+                const nextRole = sel?.value;
+                if (!uid || !nextRole) return;
+                btn.disabled = true;
+                try {
+                  await adminChangeUserRole(uid, nextRole);
+                  ToastProvider.success(`Role updated to ${nextRole}`);
+                  await loadSettingsUsers();
+                } catch (err) {
+                  ToastProvider.error(err?.message || 'Unable to update role.');
+                  btn.disabled = false;
+                }
+              });
+            });
+          } catch (err) {
+            if (mount) {
+              mount.innerHTML = `<span style="font-size:0.8rem;color:var(--status-critical);">${escapeHTML(err?.message || 'Unable to load users.')}</span>`;
+            }
+          }
+        };
+        loadSettingsUsers();
+      }
     },
   });
 }

@@ -15,7 +15,7 @@ import {
   SUPABASE_TIMEOUT_MS,
   withTimeout,
 } from './supabaseClient.js';
-import { getProfile } from './profile.js';
+import { getProfile, fetchMyAssignedMalls } from './profile.js';
 
 const SESSION_CHECK_TIMEOUT_MS = 8000;
 const authSubscribers = new Set();
@@ -28,6 +28,10 @@ function clearSessionCollections() {
     profile: null,
     profileError: null,
     role: 'Staff',
+    isPlatformAdmin: false,
+    assignedMalls: [],
+    assignedMallsLoaded: false,
+    selectedMall: 'ALL',
     products: [],
     purchaseOrders: [],
     tenants: [],
@@ -49,6 +53,7 @@ function buildFallbackProfile(user) {
     full_name: fullName,
     display_name: fullName,
     role: 'Staff',
+    is_platform_admin: false,
     preferences: {},
   };
 }
@@ -65,18 +70,54 @@ async function syncUserContext(user) {
     profile = await getProfile(user.id);
   } catch (err) {
     profileError = formatSupabaseError(err, 'loading your user profile');
+
+    // If profile read fails due to expired/invalid JWT causing PostgREST to run as anon (42501 / 401),
+    // verify session with Supabase Auth and clear stale local tokens cleanly instead of demoting role to Staff.
+    try {
+      const client = requireSupabase();
+      const { data: verified, error: verifyErr } = await withTimeout(
+        client.auth.getUser(),
+        SESSION_CHECK_TIMEOUT_MS,
+        'Session verification'
+      );
+      if (verifyErr || !verified?.user) {
+        await client.auth.signOut({ scope: 'local' }).catch(() => {});
+        updateState({
+          ...clearSessionCollections(),
+          authReady: true,
+          error: 'Your session has expired. Please sign in again.',
+        });
+        return null;
+      }
+    } catch {
+      // Network/timeout fallback: preserve existing handling below
+    }
+  }
+
+  let assignedMalls = [];
+  let mallAccessError = null;
+  try {
+    const mallRes = await fetchMyAssignedMalls(user.id);
+    assignedMalls = mallRes?.malls || [];
+  } catch (mallErr) {
+    mallAccessError = formatSupabaseError(mallErr, 'loading your assigned malls');
   }
 
   const effectiveProfile = profile || buildFallbackProfile(user);
   const role = normalizeRole(effectiveProfile.role);
+  const isPlatformAdmin = Boolean(effectiveProfile.is_platform_admin && role === 'Admin');
 
+  const combinedError = profileError || mallAccessError || null;
   const patch = {
     user,
     profile: effectiveProfile,
     role,
+    isPlatformAdmin,
+    assignedMalls,
+    assignedMallsLoaded: true,
     authReady: true,
     profileError: profileError || null,
-    error: profileError || null,
+    error: combinedError,
   };
 
   const prefCurrency = effectiveProfile?.preferences?.currency;
@@ -90,7 +131,12 @@ async function syncUserContext(user) {
   }
 
   updateState(patch);
-  return { user, profile: effectiveProfile, role };
+  return { user, profile: effectiveProfile, role, assignedMalls, isPlatformAdmin };
+}
+
+export async function refreshMyAccess() {
+  if (!MallState.user) return null;
+  return syncUserContext(MallState.user);
 }
 
 /**
@@ -115,9 +161,28 @@ export async function getSession() {
     if (error) {
       return { session: null, user: null, error: formatSupabaseError(error, 'session check') };
     }
+
+    let session = data?.session || null;
+    if (session) {
+      const expiresAtMs = Number(session.expires_at || 0) * 1000;
+      const needsRefresh = !session.access_token || (expiresAtMs > 0 && expiresAtMs <= Date.now() + 15000);
+      if (needsRefresh) {
+        const refreshed = await withTimeout(
+          client.auth.refreshSession(),
+          SESSION_CHECK_TIMEOUT_MS,
+          'Session refresh'
+        );
+        if (refreshed.error || !refreshed.data?.session?.access_token) {
+          await client.auth.signOut({ scope: 'local' }).catch(() => {});
+          return { session: null, user: null, error: null };
+        }
+        session = refreshed.data.session;
+      }
+    }
+
     return {
-      session: data?.session || null,
-      user: data?.session?.user || null,
+      session,
+      user: session?.access_token ? session.user || null : null,
       error: null,
     };
   } catch (err) {
@@ -144,7 +209,7 @@ function bindAuthListener() {
   client.auth.onAuthStateChange(async (event, session) => {
     const nextUser = session?.user || null;
 
-    if (event === 'SIGNED_OUT') {
+    if (event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && !session?.access_token)) {
       updateState({ ...clearSessionCollections(), authReady: true, error: null });
     } else if (event === 'PASSWORD_RECOVERY') {
       await syncUserContext(nextUser);
@@ -210,6 +275,84 @@ export async function initAuthSession() {
   return initPromise;
 }
 
+export function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
+}
+
+export function validatePasswordStrength(password) {
+  const pw = String(password || '');
+  if (pw.length < 8) {
+    return 'Password must be at least 8 characters long.';
+  }
+  if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) {
+    return 'Password must include at least one letter and one number.';
+  }
+  return '';
+}
+
+export async function signUp({ fullName, email, password, confirmPassword } = {}) {
+  const client = requireSupabase();
+  const cleanName = String(fullName || '').trim();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanPassword = String(password || '');
+  const cleanConfirm = String(confirmPassword ?? cleanPassword);
+
+  if (cleanName.length < 2) {
+    throw new Error('Please enter your full name (at least 2 characters).');
+  }
+  if (!isValidEmail(cleanEmail)) {
+    throw new Error('Please enter a valid work email address.');
+  }
+  const pwErr = validatePasswordStrength(cleanPassword);
+  if (pwErr) {
+    throw new Error(pwErr);
+  }
+  if (cleanPassword !== cleanConfirm) {
+    throw new Error('Passwords do not match. Please re-enter the same password.');
+  }
+
+  const emailRedirectTo =
+    typeof window !== 'undefined' ? `${window.location.origin}/login?confirmed=1` : undefined;
+
+  // Never include any role claim in client-supplied metadata; server trigger forces role = 'Staff'.
+  const { data, error } = await withTimeout(
+    client.auth.signUp({
+      email: cleanEmail,
+      password: cleanPassword,
+      options: {
+        data: { full_name: cleanName },
+        emailRedirectTo,
+      },
+    }),
+    SUPABASE_TIMEOUT_MS,
+    'Create account'
+  );
+
+  // Never keep an unconfirmed session signed in locally right after signup.
+  if (data?.session) {
+    await client.auth.signOut({ scope: 'local' }).catch(() => {});
+    updateState({ ...clearSessionCollections(), authReady: true, error: null });
+  }
+
+  if (error) {
+    const raw = String(error.message || '').toLowerCase();
+    // Prevent user-enumeration when email is already registered while surfacing rate-limits / signup-disabled cleanly
+    if (raw.includes('user already registered')) {
+      return {
+        requiresConfirmation: true,
+        message: 'Check your email to confirm your account.',
+      };
+    }
+    throw new Error(formatSupabaseError(error, 'sign up'));
+  }
+
+  return {
+    requiresConfirmation: true,
+    user: data?.user || null,
+    message: 'Check your email to confirm your account.',
+  };
+}
+
 export async function signIn(email, password) {
   const client = requireSupabase();
   const cleanEmail = String(email || '').trim();
@@ -249,9 +392,9 @@ export async function signOut() {
 
 export async function resetPassword(email) {
   const client = requireSupabase();
-  const cleanEmail = String(email || '').trim();
-  if (!cleanEmail) {
-    throw new Error('Please enter your work email address to receive a password reset link.');
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!isValidEmail(cleanEmail)) {
+    throw new Error('Please enter a valid work email address to receive a reset link.');
   }
 
   const redirectTo =
@@ -264,16 +407,32 @@ export async function resetPassword(email) {
   );
 
   if (error) {
-    throw new Error(formatSupabaseError(error, 'password reset request'));
+    const formatted = formatSupabaseError(error, 'password reset request');
+    const lower = String(error.message || '').toLowerCase();
+    // Never leak whether an email address exists, except for rate-limits / network / timeouts / config
+    if (
+      error.status === 429 ||
+      error.isTimeout ||
+      lower.includes('rate limit') ||
+      lower.includes('too many') ||
+      lower.includes('only request this after') ||
+      lower.includes('failed to fetch') ||
+      lower.includes('network')
+    ) {
+      throw new Error(formatted);
+    }
   }
-  return true;
+  return {
+    message: 'If this email exists, we sent a link.',
+  };
 }
 
 export async function updatePassword(newPassword) {
   const client = requireSupabase();
   const pw = String(newPassword || '');
-  if (pw.length < 8) {
-    throw new Error('New password must be at least 8 characters long.');
+  const pwErr = validatePasswordStrength(pw);
+  if (pwErr) {
+    throw new Error(pwErr);
   }
 
   const { data, error } = await withTimeout(

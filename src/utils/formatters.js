@@ -56,3 +56,76 @@ export function formatCurrency(amount, currency = 'USD') {
     maximumFractionDigits: 2,
   }).format(num);
 }
+
+const MISSING_TOKENS = new Set(['undefined', 'null', 'n/a', 'na', 'nan', '—']);
+
+export function isMissingValue(value) {
+  if (value === null || value === undefined) return true;
+  if (typeof value === 'number') return !Number.isFinite(value);
+  const str = String(value).trim();
+  return !str || MISSING_TOKENS.has(str.toLowerCase());
+}
+
+export function displayText(value, fallback = '-') {
+  return isMissingValue(value) ? fallback : String(value).trim();
+}
+
+export function parseNullableNumber(value) {
+  if (isMissingValue(value)) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const cleaned = Number(String(value).replace(/[₹$€£,\s]/g, ''));
+  return Number.isFinite(cleaned) ? cleaned : null;
+}
+
+export function formatNullableCurrency(value, currency = 'USD', { allowZero = false } = {}) {
+  const num = parseNullableNumber(value);
+  if (num === null) return '-';
+  if (!allowZero && num === 0) return '-';
+  return formatCurrency(num, currency);
+}
+
+export function formatNullableNumber(value, { allowZero = true, decimals = 0 } = {}) {
+  const num = parseNullableNumber(value);
+  if (num === null) return '-';
+  if (!allowZero && num === 0) return '-';
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(num);
+}
+
+export function formatConsistentDate(value) {
+  if (isMissingValue(value)) return '-';
+  const raw = String(value).trim();
+  const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const parsed = isoMatch
+    ? new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]))
+    : new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return '-';
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = String(parsed.getDate()).padStart(2, '0');
+  return `${day} ${monthNames[parsed.getMonth()]} ${parsed.getFullYear()}`;
+}
+
+export function formatChangePercent(current, previous, decimals = 1) {
+  const cur = parseNullableNumber(current);
+  const prev = parseNullableNumber(previous);
+  if (cur === null || prev === null || prev <= 0) return '-';
+  const pct = ((cur - prev) / prev) * 100;
+  const sign = pct > 0 ? '+' : '';
+  return `${sign}${pct.toFixed(decimals)}%`;
+}
+
+export function formatNullablePercent(current, previous = null, decimals = 1) {
+  const cur = parseNullableNumber(current);
+  if (cur === null) return '-';
+  if (previous !== null && previous !== undefined) {
+    const prev = parseNullableNumber(previous);
+    if (prev === null || prev <= 0) return '-';
+    const pct = ((cur - prev) / prev) * 100;
+    const sign = pct > 0 ? '+' : '';
+    return `${sign}${pct.toFixed(decimals)}%`;
+  }
+  const sign = cur > 0 ? '+' : '';
+  return `${sign}${cur.toFixed(decimals)}%`;
+}
