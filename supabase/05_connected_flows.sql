@@ -375,17 +375,23 @@ GRANT SELECT ON public.v_dashboard_kpis TO authenticated;
 
 -- =============================================================================
 -- 3. Snapshot Refresher & Atomic Operational RPCs (Locked, Idempotent, Audited)
+-- Safe guard: if Script 6 (has_mall_access) is already installed, keep its
+-- mall-scoped RPC definitions intact instead of overwriting them without mall checks.
 -- =============================================================================
 
-CREATE OR REPLACE FUNCTION public.refresh_dashboard_kpis_snapshot(
-  p_mall_id TEXT DEFAULT NULL,
-  p_snapshot_date DATE DEFAULT CURRENT_DATE
-)
-RETURNS JSONB
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
+DO $m05_rpcs$
+BEGIN
+  IF to_regprocedure('public.has_mall_access(text)') IS NULL THEN
+    EXECUTE $fn$
+      CREATE OR REPLACE FUNCTION public.refresh_dashboard_kpis_snapshot(
+        p_mall_id TEXT DEFAULT NULL,
+        p_snapshot_date DATE DEFAULT CURRENT_DATE
+      )
+      RETURNS JSONB
+      LANGUAGE plpgsql
+      SECURITY DEFINER
+      SET search_path = public
+      AS $body$
 DECLARE
   v_upserted INTEGER := 0;
 BEGIN
@@ -431,7 +437,7 @@ BEGIN
     'stores_refreshed', v_upserted
   );
 END;
-$$;
+$body$;
 
 -- Hardened, idempotent deliver_purchase_order RPC (double-click safe + row lock)
 CREATE OR REPLACE FUNCTION public.deliver_purchase_order(
@@ -442,7 +448,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $body$
 DECLARE
   v_role TEXT := public.current_user_role();
   v_po RECORD;
@@ -560,7 +566,7 @@ BEGIN
     'delay_days', v_delay
   );
 END;
-$$;
+$body$;
 
 -- Concurrent-safe PO transition RPC (Approve, Reject, Ship, Archive)
 CREATE OR REPLACE FUNCTION public.transition_purchase_order(
@@ -573,7 +579,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $body$
 DECLARE
   v_role TEXT := public.current_user_role();
   v_po RECORD;
@@ -648,7 +654,7 @@ BEGIN
 
   RETURN jsonb_build_object('reorder_id', p_reorder_id, 'previous_status', v_curr, 'status', v_next);
 END;
-$$;
+$body$;
 
 -- Atomic POS Sale RPC (Checks store match, expiry, stock availability, updates daily + items)
 CREATE OR REPLACE FUNCTION public.record_sale(
@@ -662,7 +668,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $body$
 DECLARE
   v_role TEXT := public.current_user_role();
   v_store RECORD;
@@ -867,7 +873,7 @@ BEGIN
     'net_sales_inr', v_total_net
   );
 END;
-$$;
+$body$;
 
 -- Atomic Return RPC (Restores inventory stock & adds to returns_refunds_inr)
 CREATE OR REPLACE FUNCTION public.record_return(
@@ -880,7 +886,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $body$
 DECLARE
   v_role TEXT := public.current_user_role();
   v_store RECORD;
@@ -1032,7 +1038,7 @@ BEGIN
     'returns_inr', v_total_refund
   );
 END;
-$$;
+$body$;
 
 -- Safe Tenant Deactivate / Reactivate / Guarded Delete RPC
 CREATE OR REPLACE FUNCTION public.manage_tenant_lifecycle(
@@ -1044,7 +1050,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $body$
 DECLARE
   v_role TEXT := public.current_user_role();
   v_inv_cnt INTEGER := 0;
@@ -1089,7 +1095,10 @@ BEGIN
     RAISE EXCEPTION 'Unsupported action: %', p_action USING ERRCODE = '22023';
   END IF;
 END;
-$$;
+$body$;
+    $fn$;
+  END IF;
+END $m05_rpcs$;
 
 -- =============================================================================
 -- 4. RPC Execute Privileges & Supabase Realtime Publication Tables

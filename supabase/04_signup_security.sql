@@ -5,29 +5,37 @@
 -- =============================================================================
 
 -- 1. Enforce role = 'Staff' on every new signup (never trusts client metadata/form)
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_display TEXT;
+-- Safe guard: if Script 6 (mall_invites) is already installed, keep its superset trigger intact.
+DO $m04_new_user$
 BEGIN
-  v_display := COALESCE(
-    NULLIF(TRIM(NEW.raw_user_meta_data ->> 'full_name'), ''),
-    NULLIF(TRIM(NEW.raw_user_meta_data ->> 'display_name'), ''),
-    SPLIT_PART(COALESCE(NEW.email, 'User'), '@', 1)
-  );
+  IF to_regclass('public.mall_invites') IS NULL THEN
+    EXECUTE $fn$
+      CREATE OR REPLACE FUNCTION public.handle_new_user()
+      RETURNS TRIGGER
+      LANGUAGE plpgsql
+      SECURITY DEFINER
+      SET search_path = public
+      AS $body$
+      DECLARE
+        v_display TEXT;
+      BEGIN
+        v_display := COALESCE(
+          NULLIF(TRIM(NEW.raw_user_meta_data ->> 'full_name'), ''),
+          NULLIF(TRIM(NEW.raw_user_meta_data ->> 'display_name'), ''),
+          SPLIT_PART(COALESCE(NEW.email, 'User'), '@', 1)
+        );
 
-  -- Always assign least-privilege 'Staff' regardless of raw_user_meta_data contents.
-  INSERT INTO public.profiles (id, email, full_name, display_name, role)
-  VALUES (NEW.id, NEW.email, v_display, v_display, 'Staff')
-  ON CONFLICT (id) DO NOTHING;
+        -- Always assign least-privilege 'Staff' regardless of raw_user_meta_data contents.
+        INSERT INTO public.profiles (id, email, full_name, display_name, role)
+        VALUES (NEW.id, NEW.email, v_display, v_display, 'Staff')
+        ON CONFLICT (id) DO NOTHING;
 
-  RETURN NEW;
-END;
-$$;
+        RETURN NEW;
+      END;
+      $body$;
+    $fn$;
+  END IF;
+END $m04_new_user$;
 
 DO $$
 BEGIN
@@ -43,40 +51,48 @@ END $$;
 
 
 -- 2. Database-level trigger guard blocking any non-Admin role assignment/change
-CREATE OR REPLACE FUNCTION public.enforce_profile_role_security()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_caller_uid UUID := auth.uid();
-  v_caller_role TEXT := public.current_user_role();
+-- Safe guard: if Script 6 (user_malls / is_platform_admin guard) is already installed, preserve it.
+DO $m04_role_guard$
 BEGIN
-  -- Bypass trigger check only for internal Postgres / SQL Editor sessions (no PostgREST JWT)
-  IF v_caller_uid IS NULL THEN
-    RETURN NEW;
-  END IF;
+  IF to_regclass('public.user_malls') IS NULL THEN
+    EXECUTE $fn$
+      CREATE OR REPLACE FUNCTION public.enforce_profile_role_security()
+      RETURNS TRIGGER
+      LANGUAGE plpgsql
+      SECURITY DEFINER
+      SET search_path = public
+      AS $body$
+      DECLARE
+        v_caller_uid UUID := auth.uid();
+        v_caller_role TEXT := public.current_user_role();
+      BEGIN
+        -- Bypass trigger check only for internal Postgres / SQL Editor sessions (no PostgREST JWT)
+        IF v_caller_uid IS NULL THEN
+          RETURN NEW;
+        END IF;
 
-  IF TG_OP = 'INSERT' THEN
-    IF v_caller_role <> 'Admin' AND NEW.role IS DISTINCT FROM 'Staff' THEN
-      RAISE EXCEPTION 'Permission denied: new accounts must start with Staff role'
-        USING ERRCODE = '42501';
-    END IF;
-    RETURN NEW;
-  END IF;
+        IF TG_OP = 'INSERT' THEN
+          IF v_caller_role <> 'Admin' AND NEW.role IS DISTINCT FROM 'Staff' THEN
+            RAISE EXCEPTION 'Permission denied: new accounts must start with Staff role'
+              USING ERRCODE = '42501';
+          END IF;
+          RETURN NEW;
+        END IF;
 
-  IF TG_OP = 'UPDATE' THEN
-    IF NEW.role IS DISTINCT FROM OLD.role AND v_caller_role <> 'Admin' THEN
-      RAISE EXCEPTION 'Permission denied: only an Admin may change user roles'
-        USING ERRCODE = '42501';
-    END IF;
-    RETURN NEW;
-  END IF;
+        IF TG_OP = 'UPDATE' THEN
+          IF NEW.role IS DISTINCT FROM OLD.role AND v_caller_role <> 'Admin' THEN
+            RAISE EXCEPTION 'Permission denied: only an Admin may change user roles'
+              USING ERRCODE = '42501';
+          END IF;
+          RETURN NEW;
+        END IF;
 
-  RETURN NEW;
-END;
-$$;
+        RETURN NEW;
+      END;
+      $body$;
+    $fn$;
+  END IF;
+END $m04_role_guard$;
 
 DO $$
 BEGIN
