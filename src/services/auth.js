@@ -125,6 +125,10 @@ async function syncUserContext(user) {
     patch.currency = prefCurrency;
   }
 
+  if (typeof effectiveProfile?.preferences?.exportIncludeTotals === 'boolean') {
+    patch.exportIncludeTotals = effectiveProfile.preferences.exportIncludeTotals;
+  }
+
   const prefTheme = String(effectiveProfile?.preferences?.theme || '').toLowerCase();
   if (prefTheme === 'light' || prefTheme === 'dark') {
     applyTheme(prefTheme, true);

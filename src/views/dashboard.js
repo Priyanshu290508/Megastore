@@ -118,14 +118,30 @@ export async function renderDashboardView(workspaceEl) {
     const todayIso = new Date().toISOString().slice(0, 10);
     const snapStale = latestSnap && latestSnap < todayIso;
 
-    const outCount = kpis.out_of_stock_count || 0;
+    const negCount = kpis.negative_stock_count || 0;
+    const outTotalCount = kpis.out_of_stock_count || 0;
+    const outOnlyCount = Math.max(0, outTotalCount - negCount);
     const lowCount = kpis.low_stock_count || 0;
+    const expiredCount = kpis.expired_count || 0;
+    const expSoonCount = kpis.expiring_soon_count || 0;
+    const critOnlyCount = kpis.critical_only_count || 0;
+    const lowBufCount = kpis.low_buffer_count || 0;
+    const healthyCount = kpis.healthy_count ?? Math.max(0, (kpis.total_skus || 0) - lowCount);
+    const reorderNeededCount = kpis.reorder_needed_count || 0;
     const pendCount = kpis.pending_po_count || 0;
     const overdueCount = kpis.overdue_rent_count || 0;
     const activeStores = kpis.active_pos_stores || 0;
     const totalStores = kpis.total_stores || 0;
     const staffOnDuty = kpis.staff_on_duty || 0;
     const staffTotal = kpis.staff_total || 0;
+    const lowBreakdownParts = [
+      ...(negCount > 0 ? [`${negCount} Negative Stock`] : []),
+      `${outOnlyCount} Out of Stock`,
+      `${critOnlyCount} Critical`,
+      `${lowBufCount} Low Buffer`,
+      `${expiredCount} Expired`,
+      `${expSoonCount} Expiring Soon`,
+    ];
 
     const fmtMoney = (n) => formatNullableCurrency(n, cur, { allowZero: true });
     const topStores = (topStoresRes?.rows || [])
@@ -171,13 +187,14 @@ export async function renderDashboardView(workspaceEl) {
 
           <div class="ms-kpi-card">
             <div class="ms-kpi-card__head">
-              <span class="ms-kpi-card__label">Low &amp; Out-of-Stock</span>
-              <span class="ms-status ${outCount > 0 ? 'ms-status--critical' : lowCount > 0 ? 'ms-status--low' : 'ms-status--healthy'}">
-                ${outCount} Out
+              <span class="ms-kpi-card__label">Attention &amp; Low Stock</span>
+              <span class="ms-status ${outTotalCount > 0 ? 'ms-status--critical' : lowCount > 0 ? 'ms-status--low' : 'ms-status--healthy'}">
+                ${outOnlyCount} Out of Stock
               </span>
             </div>
             <div class="ms-kpi-card__value">${lowCount}</div>
-            <div class="ms-kpi-card__sub">${kpis.total_skus || 0} tracked SKUs &middot; ${kpis.critical_low_count || 0} urgent</div>
+            <div class="ms-kpi-card__sub">${escapeHTML(lowBreakdownParts.join(' · '))}</div>
+            <div class="ms-kpi-card__sub" style="margin-top:2px;">${healthyCount} Healthy &middot; ${kpis.total_skus || 0} Total SKUs</div>
           </div>
 
           <div class="ms-kpi-card">
@@ -240,7 +257,7 @@ export async function renderDashboardView(workspaceEl) {
             <div>
               <span class="type-kicker">01 / Inventory</span>
               <strong style="display:block;font-size:1.1rem;margin-top:4px;">${kpis.total_skus || 0} Total SKUs</strong>
-              <p class="ms-dt__subline" style="margin-top:4px;">${lowCount} low-stock &middot; ${outCount} out-of-stock</p>
+              <p class="ms-dt__subline" style="margin-top:4px;">${lowCount} attention (${outOnlyCount} Out of Stock, ${critOnlyCount} Critical, ${lowBufCount} Low Buffer, ${expiredCount} Expired, ${expSoonCount} Expiring Soon) &middot; ${healthyCount} Healthy</p>
             </div>
             <button type="button" class="ms-dt__action-btn" data-dash-nav="/inventory">Open Inventory</button>
           </div>
@@ -249,7 +266,7 @@ export async function renderDashboardView(workspaceEl) {
             <div>
               <span class="type-kicker">02 / Reordering</span>
               <strong style="display:block;font-size:1.1rem;margin-top:4px;">${kpis.open_po_count || 0} Open POs</strong>
-              <p class="ms-dt__subline" style="margin-top:4px;">${pendCount} awaiting approval (${escapeHTML(fmtMoney(kpis.pending_po_value_inr))})</p>
+              <p class="ms-dt__subline" style="margin-top:4px;">${pendCount} pending (${escapeHTML(fmtMoney(kpis.pending_po_value_inr))}) &middot; ${reorderNeededCount} SKUs at/below reorder point</p>
             </div>
             <button type="button" class="ms-dt__action-btn" data-dash-nav="/reordering">Open Reordering</button>
           </div>

@@ -83,6 +83,7 @@ const VIEW_DEFAULT_DATASET = {
   reordering: 'reordering',
   sales: 'sales',
   tenants: 'tenants',
+  staff: 'staff',
 };
 
 function renderWaitingForAccess(workspaceEl, viewName) {

@@ -4,8 +4,10 @@
  */
 
 import { MallState, updateState } from '../core/state.js';
+import { can } from '../core/permissions.js';
 import { navigate } from '../core/router.js';
 import { toggleTheme } from '../core/theme.js';
+import { updateProfile } from '../services/profile.js';
 import { escapeHTML } from '../utils/formatters.js';
 import { ToastProvider } from '../utils/toast.js';
 import { openSettingsModal } from './modal.js';
@@ -30,7 +32,26 @@ function getCommands() {
     { id: 'go-profile', title: 'Go to My Profile', category: 'Account', hint: '/profile', run: () => navigate('/profile?tab=personal') },
     { id: 'go-landing', title: 'View Public Landing / Preview', category: 'Public', hint: '/', run: () => navigate('/') },
     { id: 'act-theme', title: `Switch to ${MallState.theme === 'dark' ? 'Light' : 'Dark'} Theme`, category: 'Action', hint: 'Theme', run: () => { const t = toggleTheme(); ToastProvider.info(`Switched to ${t} theme`); } },
-    { id: 'act-currency', title: `Switch Currency to ${MallState.currency === 'USD' ? 'INR (₹)' : 'USD ($)'}`, category: 'Action', hint: 'Currency', run: () => { const next = MallState.currency === 'USD' ? 'INR' : 'USD'; updateState({ currency: next }); ToastProvider.success(`Currency set to ${next}`); } },
+    {
+      id: 'act-currency',
+      title: `Switch Currency to ${MallState.currency === 'INR' ? 'USD ($)' : 'INR (₹)'}`,
+      category: 'Action',
+      hint: 'Currency',
+      run: () => {
+        if (!can(MallState.role, 'settings.global')) {
+          ToastProvider.warning('Global currency is configured by Admin in Inventory Settings.');
+          return;
+        }
+        const next = MallState.currency === 'INR' ? 'USD' : 'INR';
+        updateState({ currency: next });
+        if (MallState.user?.id) {
+          updateProfile(MallState.user.id, {
+            preferences: { ...(MallState.profile?.preferences || {}), currency: next },
+          }).catch(() => {});
+        }
+        ToastProvider.success(`Currency set to ${next}`);
+      },
+    },
     { id: 'act-settings', title: 'Open Inventory & System Settings', category: 'Action', hint: 'Modal', run: () => openSettingsModal() },
   ];
 

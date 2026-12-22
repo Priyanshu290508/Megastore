@@ -6,9 +6,10 @@ import { MallState, updateState } from '../core/state.js';
 import { applyTheme } from '../core/theme.js';
 import { can } from '../core/permissions.js';
 import { navigate } from '../core/router.js';
-import { adminChangeUserRole, listAllProfiles } from '../services/profile.js';
+import { adminChangeUserRole, listAllProfiles, updateProfile } from '../services/profile.js';
 import { displayText, escapeHTML } from '../utils/formatters.js';
 import { ToastProvider } from '../utils/toast.js';
+import { withButtonFeedback } from '../utils/buttonFeedback.js';
 import { renderButton } from './button.js';
 
 let modalBackdrop = null;
@@ -123,8 +124,8 @@ export function openSettingsModal() {
         <div class="ms-card" style="padding:16px;">
           <label for="settingsCurrencySelect" style="display:block;font-weight:700;font-size:0.85rem;margin-bottom:8px;">Display Currency</label>
           <select id="settingsCurrencySelect" class="ms-select" ${!isAdmin ? 'disabled' : ''}>
-            <option value="USD" ${MallState.currency === 'USD' ? 'selected' : ''}>USD ($) — US Dollar</option>
             <option value="INR" ${MallState.currency === 'INR' ? 'selected' : ''}>INR (₹) — Indian Rupee</option>
+            <option value="USD" ${MallState.currency === 'USD' ? 'selected' : ''}>USD ($) — US Dollar</option>
           </select>
         </div>
         <div class="ms-card" style="padding:16px;">
@@ -168,13 +169,31 @@ export function openSettingsModal() {
         const nextTheme = root.querySelector('#settingsThemeSelect')?.value || MallState.theme;
         const nextTotals = Boolean(root.querySelector('#settingsExportTotals')?.checked);
 
-        applyTheme(nextTheme, true);
-        updateState({
-          currency: isAdmin ? nextCurrency : MallState.currency,
-          exportIncludeTotals: isAdmin ? nextTotals : MallState.exportIncludeTotals,
+        const resolvedCurrency = isAdmin ? nextCurrency : MallState.currency;
+        const resolvedTotals = isAdmin ? nextTotals : MallState.exportIncludeTotals;
+        const saveBtn = root.querySelector('#settingsSaveBtn');
+
+        withButtonFeedback(saveBtn, async () => {
+          applyTheme(nextTheme, true);
+          updateState({
+            currency: resolvedCurrency,
+            exportIncludeTotals: resolvedTotals,
+          });
+          if (MallState.user?.id) {
+            await updateProfile(MallState.user.id, {
+              preferences: {
+                ...(MallState.profile?.preferences || {}),
+                theme: nextTheme,
+                currency: resolvedCurrency,
+                exportIncludeTotals: resolvedTotals,
+              },
+            });
+          }
+          ToastProvider.success(`Settings saved (${resolvedCurrency})`);
+          closeModal();
+        }, { loadingText: 'Saving...', successText: 'Saved' }).catch((err) => {
+          ToastProvider.error(err?.message || 'Unable to save settings to profile.');
         });
-        ToastProvider.success('Megastore preferences saved');
-        closeModal();
       });
 
       if (isAdmin) {

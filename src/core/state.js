@@ -94,10 +94,15 @@ export function clampSelectedMall(
 
 const listeners = new Set();
 
+function readCurrencyPref() {
+  const saved = readStorage(STORAGE_KEYS.CURRENCY, 'INR');
+  return saved === 'USD' || saved === 'INR' ? saved : 'INR';
+}
+
 export const MallState = {
   // Configuration & UI preferences
   theme: 'light',
-  currency: readStorage(STORAGE_KEYS.CURRENCY, 'USD'),
+  currency: readCurrencyPref(),
   selectedMall: readStorage(STORAGE_KEYS.SELECTED_MALL, 'ALL'),
   sidebarCollapsed: readStorage(STORAGE_KEYS.SIDEBAR_COLLAPSED, 'false') === 'true',
   exportIncludeTotals: readStorage(STORAGE_KEYS.EXPORT_TOTALS, 'true') !== 'false',

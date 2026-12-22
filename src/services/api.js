@@ -1459,15 +1459,31 @@ export async function fetchDashboardLiveKpis(mallId = MallState.selectedMall) {
     const pos = MallState.purchaseOrders || [];
     const ten = MallState.tenants || [];
     const stf = MallState.staff || [];
-    const lowCount = inv.filter((p) => (p.stock ?? 0) <= (p.minBuffer ?? 10)).length;
-    const outCount = inv.filter((p) => (p.stock ?? 0) <= 0).length;
+    const byLabel = (lbl) => inv.filter((p) => p.computedStatus?.label === lbl).length;
+    const negCount = byLabel('Negative Stock');
+    const expCount = byLabel('Expired');
+    const expSoonCount = byLabel('Expiring Soon');
+    const outOnlyCount = byLabel('Out of Stock');
+    const critOnlyCount = byLabel('Critical');
+    const lowBufCount = byLabel('Low Buffer');
+    const healthyCount = byLabel('Healthy');
+    const outCount = outOnlyCount + negCount;
+    const lowCount = inv.filter((p) => p.computedStatus?.isUrgent).length;
+    const reorderNeeded = inv.filter((p) => (p.stock ?? 0) <= (p.minBuffer ?? 10)).length;
     const pendPos = pos.filter((r) => r.status === 'Pending');
     const summary = {
       viewsAvailable: false,
       total_skus: inv.length,
       out_of_stock_count: outCount,
-      critical_low_count: inv.filter((p) => p.computedStatus?.isUrgent).length,
+      critical_low_count: negCount + expCount + outOnlyCount + critOnlyCount,
       low_stock_count: lowCount,
+      negative_stock_count: negCount,
+      expired_count: expCount,
+      expiring_soon_count: expSoonCount,
+      critical_only_count: critOnlyCount,
+      low_buffer_count: lowBufCount,
+      healthy_count: healthyCount,
+      reorder_needed_count: reorderNeeded,
       pending_po_count: pendPos.length,
       pending_po_value_inr: pendPos.reduce((s, r) => s + (r.value || 0), 0),
       open_po_count: pos.filter((r) => ['Pending', 'Approved', 'Shipped'].includes(r.status)).length,
@@ -1498,6 +1514,13 @@ export async function fetchDashboardLiveKpis(mallId = MallState.selectedMall) {
     out_of_stock_count: sumNum('out_of_stock_count'),
     critical_low_count: sumNum('critical_low_count'),
     low_stock_count: sumNum('low_stock_count'),
+    negative_stock_count: sumNum('negative_stock_count'),
+    expired_count: sumNum('expired_count'),
+    expiring_soon_count: sumNum('expiring_soon_count'),
+    critical_only_count: sumNum('critical_only_count'),
+    low_buffer_count: sumNum('low_buffer_count'),
+    healthy_count: sumNum('healthy_count'),
+    reorder_needed_count: sumNum('reorder_needed_count'),
     pending_po_count: sumNum('pending_po_count'),
     pending_po_value_inr: sumNum('pending_po_value_inr'),
     open_po_count: sumNum('open_po_count'),
@@ -1951,6 +1974,61 @@ const DATASET_SPECS = {
       };
     },
   },
+  staff: {
+    table: 'staff_v2',
+    onConflict: 'id',
+    mapRow: (r, fallbackMall) => {
+      const mallId = cleanStr(r.mall_id) || fallbackMall;
+      const staffId = cleanStr(r.staff_id) || cleanStr(r.staff_code) || cleanStr(r.id);
+      const fullName = cleanStr(r.name) || cleanStr(r.full_name);
+      const role = cleanStr(r.role);
+      const rawStatus = cleanStr(r.shift_status) || 'On Duty';
+      const allowedStatuses = ['On Duty', 'On Break', 'Off Duty', 'Scheduled'];
+
+      if (!staffId || !fullName || !role) {
+        return {
+          __rejected: true,
+          key: staffId || fullName || '(blank)',
+          reason: 'Missing required column(s): staff_id, name/full_name, or role.',
+        };
+      }
+      if (!allowedStatuses.includes(rawStatus)) {
+        return {
+          __rejected: true,
+          key: `${staffId} (${fullName})`,
+          reason: `Invalid shift_status "${rawStatus}" — violates staff_v2_shift_status_check (allowed: ${allowedStatuses.join(', ')}).`,
+        };
+      }
+
+      let shiftTiming = cleanStr(r.shift_timing);
+      if (!shiftTiming) {
+        const sName = cleanStr(r.shift_name);
+        const sStart = cleanStr(r.shift_start);
+        const sEnd = cleanStr(r.shift_end);
+        if (sStart && sEnd) {
+          shiftTiming = sName ? `${sName} (${sStart}–${sEnd})` : `${sStart}–${sEnd}`;
+        } else {
+          shiftTiming = sName || null;
+        }
+      }
+
+      return {
+        id: staffId,
+        mall_id: mallId,
+        staff_code: cleanStr(r.staff_code) || staffId,
+        full_name: fullName,
+        role,
+        assigned_zone: cleanStr(r.assigned_zone) || cleanStr(r.zone),
+        shift_status: rawStatus,
+        shift_timing: shiftTiming,
+        active_audits: cleanStr(r.active_audits),
+        contact_email: cleanStr(r.contact_email) || cleanStr(r.email),
+        contact_phone: cleanStr(r.contact_phone) || cleanStr(r.phone),
+        user_id: cleanStr(r.user_id) || null,
+        updated_at: new Date().toISOString(),
+      };
+    },
+  },
 };
 
 export async function parseSpreadsheetFile(file) {
@@ -1981,27 +2059,45 @@ export async function uploadDatasetCSV(dataset, file, mallId = MallState.selecte
   assertRolePermission('dataset.upload', 'upload datasets to Supabase');
   const spec = DATASET_SPECS[dataset];
   if (!spec) {
-    throw new Error(`Unsupported dataset "${dataset}". Choose one of: tenants, inventory, reordering, sales, or kpis.`);
+    throw new Error(`Unsupported dataset "${dataset}". Choose one of: tenants, inventory, reordering, sales, kpis, or staff.`);
   }
 
   const client = requireSupabase();
   const fallbackMall = activeMallScope(mallId);
   const rawRows = await parseSpreadsheetFile(file);
-  const mappedRows = rawRows
-    .map((r, idx) => spec.mapRow(r, fallbackMall, idx))
-    .filter(Boolean);
+  const mappedRows = [];
+  const rejectedRows = [];
 
-  if (!mappedRows.length) {
+  rawRows.forEach((r, idx) => {
+    const mapped = spec.mapRow(r, fallbackMall, idx);
+    if (!mapped) {
+      rejectedRows.push({
+        rowNumber: idx + 2,
+        key: cleanStr(r.sku_id || r.store_id || r.reorder_id || r.staff_id || r.id) || `Row ${idx + 2}`,
+        reason: `Missing required identifier or key fields for ${spec.table}.`,
+      });
+    } else if (mapped.__rejected) {
+      rejectedRows.push({
+        rowNumber: idx + 2,
+        key: mapped.key || `Row ${idx + 2}`,
+        reason: mapped.reason || 'Validation failed.',
+      });
+    } else {
+      mappedRows.push(mapped);
+    }
+  });
+
+  if (!mappedRows.length && !rejectedRows.length) {
     throw new Error(
       `No valid rows matched the ${spec.table} column format. Check required key columns for ${dataset}.`
     );
   }
 
-  // For datasets linked to tenants_v2 by (mall_id, store_id), isolate unmatched stores cleanly
+  // Validate foreign keys where applicable before upserting
   let rowsToUpsert = mappedRows;
   const unmatchedGroupsMap = new Map();
 
-  if (dataset !== 'tenants') {
+  if (dataset !== 'tenants' && dataset !== 'staff') {
     const existingStores = await runQuery(
       'check tenant stores',
       client.from('tenants_v2').select('mall_id,store_id')
@@ -2009,10 +2105,17 @@ export async function uploadDatasetCSV(dataset, file, mallId = MallState.selecte
     const knownKeys = new Set((existingStores || []).map((t) => `${t.mall_id}::${t.store_id}`));
     const matched = [];
 
-    mappedRows.forEach((row) => {
+    mappedRows.forEach((row, idx) => {
       const sid = cleanStr(row.store_id);
       if (!sid) {
         if (dataset === 'reordering') matched.push(row);
+        else {
+          rejectedRows.push({
+            rowNumber: idx + 2,
+            key: row.sku_id || row.inventory_id || row.sales_record_id || `Row ${idx + 2}`,
+            reason: 'Missing store_id foreign key.',
+          });
+        }
         return;
       }
       const compositeKey = `${row.mall_id}::${sid}`;
@@ -2035,6 +2138,25 @@ export async function uploadDatasetCSV(dataset, file, mallId = MallState.selecte
     });
 
     rowsToUpsert = matched;
+  } else if (dataset === 'staff') {
+    const withUserId = mappedRows.filter((row) => cleanStr(row.user_id));
+    if (withUserId.length) {
+      const profilesData = await runQuery('check staff user_id FK', client.from('profiles').select('id'));
+      const validUserIds = new Set((profilesData || []).map((p) => p.id));
+      const matchedStaff = [];
+      mappedRows.forEach((row) => {
+        if (row.user_id && !validUserIds.has(row.user_id)) {
+          rejectedRows.push({
+            rowNumber: '-',
+            key: row.id,
+            reason: `Foreign key mismatch: user_id "${row.user_id}" does not exist in auth.users/profiles.`,
+          });
+        } else {
+          matchedStaff.push(row);
+        }
+      });
+      rowsToUpsert = matchedStaff;
+    }
   }
 
   const unmatchedGroups = Array.from(unmatchedGroupsMap.values());
@@ -2062,17 +2184,19 @@ export async function uploadDatasetCSV(dataset, file, mallId = MallState.selecte
     dataset,
     table: spec.table,
     rows_upserted: upserted,
+    rejected_count: rejectedRows.length,
     unmatched_stores: unmatchedGroups.map((g) => g.store_id),
     filename: file.name,
   });
 
   await fetchMallBootstrap(MallState.selectedMall);
-  invalidateModules(['dashboard', 'inventory', 'reordering', 'sales', 'tenants', 'export']);
+  invalidateModules(['dashboard', 'inventory', 'reordering', 'sales', 'tenants', 'staff', 'export']);
   return {
     table: spec.table,
     readCount: rawRows.length,
     upsertedCount: upserted,
-    skippedCount: rawRows.length - mappedRows.length,
+    skippedCount: rejectedRows.length,
+    rejectedRows,
     unmatchedGroups,
   };
 }

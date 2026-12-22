@@ -1118,6 +1118,7 @@ GRANT SELECT, INSERT, UPDATE ON public.user_malls TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.mall_invites TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.mall_invites_id_seq TO authenticated;
 
+REVOKE EXECUTE ON FUNCTION public.has_mall_access(TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.has_mall_access(TEXT) TO authenticated;
 REVOKE EXECUTE ON FUNCTION public.admin_assign_user_mall(UUID, TEXT, TEXT) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.admin_revoke_user_mall(UUID, TEXT) FROM PUBLIC, anon;

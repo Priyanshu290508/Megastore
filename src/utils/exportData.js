@@ -287,7 +287,7 @@ export function exportToPDF({
   return fullName;
 }
 
-export function exportSinglePOToPDF(po, currency = 'USD') {
+export function exportSinglePOToPDF(po, currency = 'INR') {
   const poNum = displayText(po.poNumber || po.reorder_id, 'PO');
   const fullName = `megastore-po-${poNum.replace(/[^a-z0-9-_]/gi, '_')}.pdf`;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
@@ -333,7 +333,7 @@ export function exportSinglePOToPDF(po, currency = 'USD') {
 
 export function exportFullReportToPDF({
   mallLabel = 'All Mall Properties',
-  currency = 'USD',
+  currency = 'INR',
   products = [],
   purchaseOrders = [],
   salesRows = [],

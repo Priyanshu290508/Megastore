@@ -19,6 +19,7 @@ const DATASET_CHOICES = [
   { key: 'reordering', label: '3. Reordering / Purchase Orders (reordering_v2)', hint: 'Required keys: mall_id, reorder_id (or po_number), sku_id, ordered_qty' },
   { key: 'sales', label: '4. Daily POS Sales (sales_daily_v2)', hint: 'Required keys: mall_id, store_id, report_date, gross_sales_inr' },
   { key: 'kpis', label: '5. KPI Snapshots (dashboard_kpis_v2)', hint: 'Required keys: snapshot_date, mall_id, store_id, mtd_net_sales_inr' },
+  { key: 'staff', label: '6. Staff Roster (staff_v2)', hint: 'Required keys: staff_id, mall_id, name/full_name, role, shift_status (On Duty, On Break, Off Duty, Scheduled)' },
 ];
 
 export function openCsvImporterModal(defaultDataset = 'tenants', onSuccess = null) {
@@ -84,6 +85,7 @@ export function openCsvImporterModal(defaultDataset = 'tenants', onSuccess = nul
         </div>
 
         <div id="importerUnmatchedBox" class="ms-card p1-stack" style="display:none;padding:12px;border-left:4px solid var(--orange);"></div>
+        <div id="importerRejectedBox" class="ms-card p1-stack" style="display:none;padding:12px;border-left:4px solid var(--status-critical);"></div>
       </form>
     `,
     footerHtml: `
@@ -96,6 +98,7 @@ export function openCsvImporterModal(defaultDataset = 'tenants', onSuccess = nul
       const errBox = root.querySelector('#importerErrorBox');
       const errText = root.querySelector('#importerErrorText');
       const unmatchedBox = root.querySelector('#importerUnmatchedBox');
+      const rejectedBox = root.querySelector('#importerRejectedBox');
       const progBox = root.querySelector('#importerProgressBox');
       const progLabel = root.querySelector('#importerProgressLabel');
       const progPct = root.querySelector('#importerProgressPct');
@@ -116,6 +119,7 @@ export function openCsvImporterModal(defaultDataset = 'tenants', onSuccess = nul
 
         if (errBox) errBox.style.display = 'none';
         if (unmatchedBox) unmatchedBox.style.display = 'none';
+        if (rejectedBox) rejectedBox.style.display = 'none';
 
         withButtonFeedback(uploadBtn, async () => {
           try {
@@ -125,6 +129,18 @@ export function openCsvImporterModal(defaultDataset = 'tenants', onSuccess = nul
               if (progBar) progBar.style.width = `${pct}%`;
               if (progLabel) progLabel.textContent = `Upserted ${done} of ${total} rows...`;
             });
+            if (res.rejectedRows?.length) {
+              if (rejectedBox) {
+                rejectedBox.style.display = 'flex';
+                rejectedBox.innerHTML = `
+                  <strong style="font-size:0.84rem;text-transform:uppercase;color:var(--status-critical);">Rejected Rows (${res.rejectedRows.length})</strong>
+                  <p class="ms-dt__subline">These rows failed column or table constraint validation and were not imported:</p>
+                  <ul style="margin:0;padding-left:18px;font-size:0.8rem;">
+                    ${res.rejectedRows.map((rr) => `<li><strong>Row ${escapeHTML(String(rr.rowNumber))} (${escapeHTML(String(rr.key))})</strong>: ${escapeHTML(String(rr.reason))}</li>`).join('')}
+                  </ul>
+                `;
+              }
+            }
             if (res.unmatchedGroups?.length) {
               ToastProvider.warning(
                 `Imported ${res.upsertedCount} matched row(s); ${res.unmatchedGroups.length} unknown store_id(s) need tenant creation.`
@@ -149,8 +165,15 @@ export function openCsvImporterModal(defaultDataset = 'tenants', onSuccess = nul
               if (typeof onSuccess === 'function') onSuccess(res);
               return;
             }
+            if (res.rejectedRows?.length) {
+              ToastProvider.warning(
+                `Imported ${res.upsertedCount} valid row(s) into ${res.table}; ${res.rejectedRows.length} row(s) rejected (see details).`
+              );
+              if (typeof onSuccess === 'function') onSuccess(res);
+              return;
+            }
             ToastProvider.success(
-              `Imported ${res.upsertedCount} row(s) into ${res.table}${res.skippedCount ? ` (${res.skippedCount} skipped)` : ''}`
+              `Imported ${res.upsertedCount} row(s) into ${res.table}`
             );
             closeModal();
             if (typeof onSuccess === 'function') onSuccess(res);

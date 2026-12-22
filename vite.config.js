@@ -3,6 +3,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: '/',
+  envDir: resolve(__dirname, '.'),
+  envPrefix: 'VITE_',
   server: {
     host: 'localhost',
     port: 5174,

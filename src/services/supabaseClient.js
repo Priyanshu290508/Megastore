@@ -22,9 +22,62 @@ export function normalizeSupabaseUrl(rawUrl) {
   return cleanEnvValue(rawUrl).replace(/\/+$/, '');
 }
 
-const rawEnv = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
-export const SUPABASE_URL = normalizeSupabaseUrl(rawEnv.VITE_SUPABASE_URL);
-const SUPABASE_ANON_KEY = cleanEnvValue(rawEnv.VITE_SUPABASE_ANON_KEY);
+const IS_DEV_MODE = Boolean(
+  typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV
+);
+
+const RAW_VITE_SUPABASE_URL =
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? import.meta.env.VITE_SUPABASE_URL
+    : '';
+
+const RAW_VITE_SUPABASE_ANON_KEY =
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? import.meta.env.VITE_SUPABASE_ANON_KEY
+    : '';
+
+export const SUPABASE_URL = normalizeSupabaseUrl(RAW_VITE_SUPABASE_URL);
+const SUPABASE_ANON_KEY = cleanEnvValue(RAW_VITE_SUPABASE_ANON_KEY);
+
+function isForbiddenSecretKey(keyValue) {
+  const val = String(keyValue || '').trim();
+  if (!val) return false;
+  if (/^sb_secret_/i.test(val)) return true;
+  if (val.split('.').length === 3) {
+    try {
+      const b64 = val.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      if (typeof atob === 'function') {
+        const claims = JSON.parse(atob(b64));
+        if (claims?.role === 'service_role') return true;
+      }
+    } catch {
+      // Non-JWT keys (e.g. sb_publishable_...) are allowed
+    }
+  }
+  return false;
+}
+
+export function getMissingSupabaseEnvNames() {
+  const missing = [];
+  if (!SUPABASE_URL) missing.push('VITE_SUPABASE_URL');
+  if (!SUPABASE_ANON_KEY) missing.push('VITE_SUPABASE_ANON_KEY');
+  return missing;
+}
+
+export function getSupabaseDevDiagnostic() {
+  if (!IS_DEV_MODE) return '';
+  const missing = getMissingSupabaseEnvNames();
+  if (missing.length > 0) {
+    return `[DEV] Missing env variable(s): ${missing.join(', ')}. Ensure root .env (UTF-8, no quotes/spaces) defines them and restart Vite.`;
+  }
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.(co|in|net)$/i.test(SUPABASE_URL) && !/^https?:\/\//i.test(SUPABASE_URL)) {
+    return '[DEV] Invalid VITE_SUPABASE_URL format (expected https://<project-ref>.supabase.co).';
+  }
+  if (isForbiddenSecretKey(SUPABASE_ANON_KEY)) {
+    return '[DEV] Forbidden secret/service_role key detected in VITE_SUPABASE_ANON_KEY. Replace with the publishable (anon) key immediately.';
+  }
+  return '';
+}
 
 function validateConfig() {
   if (!SUPABASE_URL && !SUPABASE_ANON_KEY) {
@@ -39,10 +92,16 @@ function validateConfig() {
   if (!SUPABASE_ANON_KEY) {
     return 'Missing VITE_SUPABASE_ANON_KEY in .env. Add your publishable (anon) key and restart Vite.';
   }
+  if (isForbiddenSecretKey(SUPABASE_ANON_KEY)) {
+    return 'Forbidden service_role/secret key in VITE_SUPABASE_ANON_KEY. Use only the publishable (anon) key.';
+  }
   return '';
 }
 
 const CONFIG_ERROR = validateConfig();
+if (IS_DEV_MODE && CONFIG_ERROR && typeof console !== 'undefined') {
+  console.warn(getSupabaseDevDiagnostic() || `[DEV] ${CONFIG_ERROR}`);
+}
 
 /**
  * Wraps fetch with an AbortController timeout so requests fail cleanly instead of hanging.

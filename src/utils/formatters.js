@@ -35,7 +35,7 @@ export function formatOrdinalDate(date = new Date()) {
   return `${day}${suffix} ${monthNames[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-export function formatCurrency(amount, currency = 'USD') {
+export function formatCurrency(amount, currency = 'INR') {
   const num = typeof amount === 'number'
     ? amount
     : parseFloat(String(amount || 0).replace(/[^0-9.-]+/g, '')) || 0;
@@ -77,7 +77,7 @@ export function parseNullableNumber(value) {
   return Number.isFinite(cleaned) ? cleaned : null;
 }
 
-export function formatNullableCurrency(value, currency = 'USD', { allowZero = false } = {}) {
+export function formatNullableCurrency(value, currency = 'INR', { allowZero = false } = {}) {
   const num = parseNullableNumber(value);
   if (num === null) return '-';
   if (!allowZero && num === 0) return '-';

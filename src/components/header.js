@@ -55,7 +55,7 @@ export function renderHeader(containerEl, {
 
   const critAlerts = MallState.liveKpis
     ? Number(MallState.liveKpis.low_stock_count || 0)
-    : (MallState.products || []).filter((p) => Number(p.stock) <= Number(p.minBuffer || 10)).length;
+    : (MallState.products || []).filter((p) => p.computedStatus?.isUrgent).length;
   const overdueTenants = MallState.liveKpis
     ? Number(MallState.liveKpis.overdue_rent_count || 0)
     : (MallState.tenants || []).filter((t) => String(t.rentStatus || '').toLowerCase().includes('overdue')).length;

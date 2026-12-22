@@ -21,7 +21,11 @@ import {
   updatePassword,
   validatePasswordStrength,
 } from '../services/auth.js';
-import { getSupabaseConfigError, isSupabaseConfigured } from '../services/supabaseClient.js';
+import {
+  getSupabaseConfigError,
+  getSupabaseDevDiagnostic,
+  isSupabaseConfigured,
+} from '../services/supabaseClient.js';
 
 function getSafeNextPath(query = {}) {
   const raw = String(query?.next || '').trim();
@@ -46,8 +50,15 @@ export function renderLoginView(rootEl, query = {}, { initialMode = '' } = {}) {
   let showSignupPw = false;
   let showSignupConfirmPw = false;
 
+  const hashParams =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(String(window.location.hash || '').replace(/^#/, ''))
+      : null;
+  const hashAuthErr = hashParams?.get('error_description') || query?.error_description || '';
+
   const configError = getSupabaseConfigError();
-  const initialBannerError = configError || MallState.error || '';
+  const devEnvDiag = getSupabaseDevDiagnostic();
+  const initialBannerError = configError || MallState.error || hashAuthErr || '';
   const initialConfirmedSuccess =
     query?.confirmed === '1'
       ? 'Email confirmed! You can now sign in with your work email and password.'
@@ -108,6 +119,7 @@ export function renderLoginView(rootEl, query = {}, { initialMode = '' } = {}) {
               <div style="display:flex;flex-direction:column;gap:4px;">
                 <strong style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.06em;">Notice</strong>
                 <span id="loginAlertText" style="font-size:0.85rem;font-weight:500;">${escapeHTML(initialBannerError)}</span>
+                ${devEnvDiag ? `<span id="loginDevEnvHint" style="font-size:0.76rem;color:var(--muted);">${escapeHTML(devEnvDiag)}</span>` : ''}
               </div>
             </div>
 

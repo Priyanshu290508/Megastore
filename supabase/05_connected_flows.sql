@@ -312,7 +312,14 @@ SELECT
   COALESCE(ten.overdue_rent_count, 0)::INTEGER AS overdue_rent_count,
   COALESCE(ten.overdue_rent_inr, 0)::NUMERIC(14, 2) AS overdue_rent_inr,
   COALESCE(stf.staff_on_duty, 0)::INTEGER AS staff_on_duty,
-  COALESCE(stf.staff_total, 0)::INTEGER AS staff_total
+  COALESCE(stf.staff_total, 0)::INTEGER AS staff_total,
+  COALESCE(inv.negative_stock_count, 0)::INTEGER AS negative_stock_count,
+  COALESCE(inv.expired_count, 0)::INTEGER AS expired_count,
+  COALESCE(inv.expiring_soon_count, 0)::INTEGER AS expiring_soon_count,
+  COALESCE(inv.critical_only_count, 0)::INTEGER AS critical_only_count,
+  COALESCE(inv.low_buffer_count, 0)::INTEGER AS low_buffer_count,
+  COALESCE(inv.healthy_count, 0)::INTEGER AS healthy_count,
+  COALESCE(inv.reorder_needed_count, 0)::INTEGER AS reorder_needed_count
 FROM (
   SELECT DISTINCT mall_id FROM public.tenants_v2
   UNION
@@ -327,9 +334,16 @@ FROM (
 LEFT JOIN LATERAL (
   SELECT
     COUNT(*)::INTEGER AS total_skus,
-    COUNT(*) FILTER (WHERE COALESCE(v.qty_available, 0) <= 0)::INTEGER AS out_of_stock_count,
+    COUNT(*) FILTER (WHERE v.computed_status IN ('Out of Stock', 'Negative Stock'))::INTEGER AS out_of_stock_count,
     COUNT(*) FILTER (WHERE v.is_critical_or_out)::INTEGER AS critical_low_count,
-    COUNT(*) FILTER (WHERE v.is_low_stock)::INTEGER AS low_stock_count
+    COUNT(*) FILTER (WHERE v.computed_status <> 'Healthy')::INTEGER AS low_stock_count,
+    COUNT(*) FILTER (WHERE v.computed_status = 'Negative Stock')::INTEGER AS negative_stock_count,
+    COUNT(*) FILTER (WHERE v.computed_status = 'Expired')::INTEGER AS expired_count,
+    COUNT(*) FILTER (WHERE v.computed_status = 'Expiring Soon')::INTEGER AS expiring_soon_count,
+    COUNT(*) FILTER (WHERE v.computed_status = 'Critical')::INTEGER AS critical_only_count,
+    COUNT(*) FILTER (WHERE v.computed_status = 'Low Buffer')::INTEGER AS low_buffer_count,
+    COUNT(*) FILTER (WHERE v.computed_status = 'Healthy')::INTEGER AS healthy_count,
+    COUNT(*) FILTER (WHERE COALESCE(v.qty_available, 0) <= COALESCE(v.reorder_point, 10))::INTEGER AS reorder_needed_count
   FROM public.v_inventory_status v
   WHERE v.mall_id = m.mall_id
 ) inv ON TRUE
